@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""Redraw every figure and table in the paper from the bundled cache.
+"""Redraw the original cached plots, including exploratory survival panels.
 
-Usage:
-    export HNSC_ROOT=/path/to/HNSCC-CellType-Expression-HE      # or run from inside the package
-    python make_figures.py
-
-Nothing here needs a GPU, the trained models, or the whole-slide images. Every number is read
-from figures/paper/cache/, which holds the outputs of the analyses described in the Methods.
-Outputs are written next to the scripts in figures/paper/ and are byte-identical in content to
-the figures in the manuscript.
-"""
+Set HNSC_ROOT to this repository or run from its root. For revised continuous
+models, Table 2 and Figure S7, follow docs/survival.md."""
 import os, subprocess, sys, time
 
 ROOT = os.environ.get("HNSC_ROOT") or os.path.dirname(os.path.abspath(__file__))
@@ -19,11 +12,11 @@ PY = sys.executable
 STEPS = [
     ("Figure 2, S1",     "figures/paper/fig_plot.py"),
     ("Figure 3",         "figures/paper/fig4_immune_plot.py"),
-    ("Figure 4",         "figures/paper/fig4_clinical_plot.py"),
+    ("Figure 4 (exploratory OS)",         "figures/paper/fig4_clinical_plot.py"),
     ("Figure 5",         "figures/paper/fig5_gsea_main.py"),
     ("Figure S2",        "figures/paper/protein_ext_plot.py"),
     ("Figure S3",        "figures/paper/s4_abundance_plot.py"),
-    ("Figure S4",        "figures/paper/prognosis_plot.py"),
+    ("S4 (exploratory)",        "figures/paper/prognosis_plot.py"),
     ("Figure S5",        "figures/paper/interp_flagship_plot.py"),
     ("Figure S6",        "figures/paper/go_two_cohorts_plot.py"),
 ]

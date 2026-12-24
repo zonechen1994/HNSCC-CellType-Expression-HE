@@ -1,11 +1,12 @@
 # Data and large files
 
-Redrawing the figures needs **nothing** beyond this repository: every number is cached under
-`figures/paper/cache/`, so `make_figures.py` and the notebooks run with no downloads, no GPU, and
-no whole-slide images.
+For the [revised survival analysis](docs/survival.md), use the clinical and survival
+CSV files in this repository with the TCGA out-of-fold scores from Additional file 7
+or the archived test predictions below. Additional file 8 supplies patient order for
+the absolute C-index intervals. Additional file 5 is a verification target only.
 
-The large files below are only needed to go **beyond** the cached figures, that is, to re-apply the
-trained model, retrain it, or re-encode slides.
+The original cached figures can be redrawn locally without the large archive.
+Use that archive for the saved model outputs, reapplying the model or retraining.
 
 ## One download from Baidu Netdisk
 

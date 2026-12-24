@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fig 4 — 临床应用(HPV 分类 + 预后分层 merge)。
-上行 HPV: (a)ROC (b)per-cell AUC (c)HPV±免疫丰度
-下行 预后: (d-f)T/B/Fibro 代表KM  右(g)多因素forest。"""
+"""Cached Figure 4. Panels d–j use the original outcome-informed groups.
+For primary associations, run scripts/prognosis_pred_abundance.py."""
 import os, json, numpy as np
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -48,8 +48,8 @@ axb.bar(x,yv,color=PAL["hpv"],width=0.72,
 for _i in range(len(ob)):
     axb.text(x[_i], yv[_i]+(err[1][_i] if err.any() else 0)+0.02, f"{yv[_i]:.2f}", ha="center", fontsize=5.8, color="0.2")
 axb.axhline(0.5,color="grey",ls="--",lw=0.8); axb.set_ylim(0,1)
-axb.set_xticks(x); axb.set_xticklabels(ob,rotation=42,ha="right",fontsize=6.5); axb.set_ylabel("External HPV AUC")
-axb.set_title("HPV signal is\necosystem-wide",fontsize=8)
+axb.set_xticks(x); axb.set_xticklabels(ob,rotation=42,ha="right",fontsize=6.5); axb.set_ylabel("External AUC (p16)")
+axb.set_title("External AUC by cell type",fontsize=8)
 if err.any(): axb.set_xlabel("error bars: patient bootstrap 95% CI (2000 resamples)",fontsize=5.6,color="0.25",labelpad=2)
 tag(axb,"b")
 axc=fig.add_subplot(gs[0,2])
@@ -63,7 +63,7 @@ for med in bp["medians"]: med.set_color("black")
 axc.set_xticks([0.6,1.4,3.6,4.4]); axc.set_xticklabels(["−","+","−","+"],fontsize=7)
 ylo,yhi=axc.get_ylim(); axc.set_ylim(ylo,yhi*1.18)
 for i,ct in enumerate(cells): axc.text(i*3+1.0,-0.15,ct,transform=axc.get_xaxis_transform(),ha="center",fontsize=7,fontweight="bold")
-axc.set_ylabel("Predicted abundance"); axc.set_title("HPV+ tumours are\nlymphoid/DC-rich",fontsize=8); tag(axc,"c")
+axc.set_ylabel("Predicted score"); axc.set_title("Abundance scores by p16 status",fontsize=8); tag(axc,"c")
 
 
 def at_risk_table(ax, T, E, hi, cols, labels, ticks, fs=5.3):
@@ -86,7 +86,7 @@ def at_risk_table(ax, T, E, hi, cols, labels, ticks, fs=5.3):
             fontsize=fs - 0.3, ha="center", va="top", color="0.45")
     return ax
 
-# ===== 下行 预后 代表 KM (选更显著队列) =====
+# Both cohorts are shown for each of the original three exploratory groups.
 KMSEL=[("T cell","TCGA","d",1),("B cell","TCGA","e",1),("Fibroblast","TCGA","f",1),
        ("T cell","HANCOCK","g",2),("B cell","HANCOCK","h",2),("Fibroblast","HANCOCK","i",2)]
 for k,(cell,coh,lt,row) in enumerate(KMSEL):
@@ -128,10 +128,10 @@ for i,(lab,hr,lo,hi,p) in enumerate(rows):
 axg.axvline(1,color="k",ls="--",lw=0.8); axg.set_yticks(y); axg.set_yticklabels([r[0] for r in rows],fontsize=6.6)
 axg.set_xscale("log"); axg.xaxis.set_minor_locator(plt.NullLocator())
 axg.set_xticks([0.3,0.5,1,2]); axg.get_xaxis().set_major_formatter(plt.matplotlib.ticker.FixedFormatter(["0.3","0.5","1","2"]))
-axg.set_xlim(0.28,2.6); axg.set_xlabel("Multivariable HR with 95% CI\n(adj. clinical) HR<1 protective",fontsize=7.3)
-axg.set_title("Prognosis: predicted abundance\nstratifies survival (TCGA+HANCOCK)",fontsize=7.6); tag(axg,"j")
+axg.set_xlim(0.28,2.6); axg.set_xlabel("Multivariable HR with 95% CI\n(adj. clinical) * nominal P < 0.05",fontsize=7.3)
+axg.set_title("Exploratory adjusted HRs\n(TCGA and HANCOCK)",fontsize=7.6); tag(axg,"j")
 
-fig.suptitle("Figure 4. Clinical applications: H&E-inferred expression classifies HPV status and stratifies prognosis",
+fig.suptitle("Figure 4. HPV classification and exploratory survival comparisons",
              fontsize=10.5,y=0.995,fontweight="bold")
 for e in ("pdf","png"): fig.savefig(f"figures/paper/Fig4_clinical.{e}",dpi=300,bbox_inches="tight")
 plt.close(fig); print("saved Fig4_clinical")

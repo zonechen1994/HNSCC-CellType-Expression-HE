@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""S6: 预后的补充分析 —— 调整 HPV 后的嵌套模型, 以及疾病特异生存。
-
-Figure 4 已经给出总生存的 KM 曲线与调整临床变量的多因素 Cox, 因此 S6 不再重复,
-改为承担两件 Figure 4 未覆盖的事:
-  (a) 嵌套模型 单因素 -> +临床 -> +临床+HPV, 两个队列的总生存
-  (b) HANCOCK 的疾病特异生存, 同样的三层模型
-数据来自 scripts/prognosis_supplementary.py。
-"""
+"""Historical grouped OS and DSS plots from prognosis_supplementary.json.
+This earlier plot is separate from the current Supplementary Figure 6."""
 import os, json, numpy as np
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -75,10 +70,10 @@ axb = fig.add_subplot(gs[0, 1])
 forest(axb, ["HANCOCK DSS"], "b   Disease-specific survival (HANCOCK)")
 axb.set_xlabel("Hazard ratio with 95% CI (log scale)\nfilled marker: P < 0.05", fontsize=7.4)
 
-fig.suptitle("Supplementary: the predicted-abundance prognosis adjusted for HPV status, and disease-specific survival",
+fig.suptitle("Exploratory grouped analyses of overall and disease-specific survival",
              fontsize=10, y=0.955)
 fig.text(0.5, 0.055,
-         "Cell types and cutoffs are those selected in the main analysis and are not re-optimised here. Each cell type is shown as three nested Cox models: the dichotomised abundance alone, "
+         "The original exploratory groups used outcomes from both cohorts. Each cell type is shown as three nested Cox models: the dichotomised abundance alone, "
          "with the clinical covariates, and with HPV status added.\nAdding HPV restricts the analysis to patients with a known HPV or p16 status, which reduces the sample size "
          "(in HANCOCK from 550 to 284 patients and from 161 to 71 events), so the intervals widen even where the hazard ratio is little changed.",
          ha="center", va="top", fontsize=6.8, color="0.35", linespacing=1.5)

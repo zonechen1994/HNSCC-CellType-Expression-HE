@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""预后主图(H&E预测丰度 → 生存): T/B/Fibroblast × TCGA/HANCOCK 的 KM + 多因素 forest。
-附图: 其余5细胞 forest + Macrophage 单队列陷阱。读 cache/prognosis_pred.json。"""
+"""Exploratory grouped survival panels from the original cache and CPTAC RNA analysis.
+The continuous primary models and Supplementary Figure 7 use separate scripts."""
 import os, json, numpy as np
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -60,12 +61,12 @@ def km_panel(ax,cell,cohort,letter=None):
             fontsize=fs-0.3,ha="center",va="top",color="0.45")
     if letter: tag(ax,letter)
 
-# ==================== MAIN FIGURE ====================
-PASS=["T cell","B cell","Fibroblast"]
+# Additional view of the original exploratory comparisons.
+DISPLAY_CELLS=["T cell","B cell","Fibroblast"]
 fig=plt.figure(figsize=(11.6,9.2))
 gs=gridspec.GridSpec(3,3,figure=fig,hspace=0.95,wspace=0.34,width_ratios=[1,1,1.15],bottom=0.075)
 letters=iter("abcdef")
-for i,cell in enumerate(PASS):
+for i,cell in enumerate(DISPLAY_CELLS):
     axT=fig.add_subplot(gs[i,0]); km_panel(axT,cell,"TCGA",next(letters))
     if i==0: axT.set_ylabel("Overall survival",fontsize=8)
     axH=fig.add_subplot(gs[i,1]); km_panel(axH,cell,"HANCOCK",next(letters))
@@ -73,7 +74,7 @@ for i,cell in enumerate(PASS):
 # forest (col2, span all rows): 多因素 HR ± CI, 3细胞 × 2队列
 axf=fig.add_subplot(gs[:,2])
 rows=[]
-for cell in PASS:
+for cell in DISPLAY_CELLS:
     for coh,col in [("TCGA",PAL["tcga"]),("HANCOCK",PAL["hancock"])]:
         mv=C["cells"][cell][coh]["mv"]
         if mv: rows.append((f"{cell}\n{coh}",mv["hr"],mv["lo"],mv["hi"],mv["p"],col))
@@ -87,10 +88,10 @@ axf.axvline(1,color="k",ls="--",lw=0.8)
 axf.set_yticks(y); axf.set_yticklabels([r[0] for r in rows],fontsize=6.6)
 axf.set_xscale("log"); axf.xaxis.set_minor_locator(plt.NullLocator())
 axf.set_xticks([0.3,0.5,1,2]); axf.get_xaxis().set_major_formatter(plt.matplotlib.ticker.FixedFormatter(["0.3","0.5","1","2"]))
-axf.set_xlabel("Multivariable HR with 95% CI (adj. clinical)\nHR<1 protective",fontsize=7.5)
-axf.set_title("Adjusted prognosis (both cohorts)",fontsize=8)
+axf.set_xlabel("Multivariable HR with 95% CI (adj. clinical)\n* nominal P < 0.05",fontsize=7.5)
+axf.set_title("Exploratory adjusted HRs",fontsize=8)
 axf.set_xlim(0.28,2.6); tag(axf,"g")
-fig.suptitle("H&E-predicted immune/stromal abundance stratifies survival, replicated in TCGA and HANCOCK",
+fig.suptitle("Exploratory survival comparisons in TCGA and HANCOCK",
              fontsize=10.5,y=0.995,fontweight="bold")
 fig.text(0.5,0.962,"Shaded bands in (a to f): 95% CI of the survival function; whiskers in (g): 95% CI of the hazard ratio",
          ha="center",va="top",fontsize=7.4,color="0.3")
@@ -99,7 +100,13 @@ plt.close(fig); print("saved Fig_prognosis")
 
 # ==================== SUPP ====================
 from matplotlib.lines import Line2D
-ev=C.get("events",{})
+# The cache header includes patients without predictions. Use matched events.
+ev = {"CPTAC": C["events"]["CPTAC"]}
+for cohort in ("TCGA", "HANCOCK"):
+    counts = {sum(entry[cohort]["km"]["event"]) for entry in C["cells"].values()}
+    if len(counts) != 1:
+        raise ValueError(f"Inconsistent matched event counts in {cohort}")
+    ev[cohort] = counts.pop()
 figS=plt.figure(figsize=(8.6,7.6))
 gsS=gridspec.GridSpec(2,2,figure=figS,hspace=0.55,wspace=0.42,height_ratios=[1.15,1])
 # (a) forest 全8细胞 uni HR TCGA vs HANCOCK
@@ -117,8 +124,8 @@ axa.axvline(1,color="k",ls="--",lw=0.8); axa.set_yticks(yy); axa.set_yticklabels
 axa.set_xscale("log"); axa.xaxis.set_minor_locator(plt.NullLocator())
 axa.set_xticks([0.3,0.5,1,2,3]); axa.get_xaxis().set_major_formatter(plt.matplotlib.ticker.FixedFormatter(["0.3","0.5","1","2","3"]))
 axa.set_xlim(0.30,3.2); axa.set_ylim(-1.5,len(lab)-0.4)
-axa.set_xlabel("Univariate HR (dichotomized), whiskers 95% CI\n● sig(p<0.05)  ✕ ns",fontsize=7)
-axa.set_title("All 8 cell types, only B/T/Fibroblast\nreplicate in BOTH cohorts",fontsize=7.8)
+axa.set_xlabel("Univariate HR (dichotomized), whiskers 95% CI\n● nominal P < 0.05    × P ≥ 0.05",fontsize=7)
+axa.set_title("Exploratory groups for all eight scores",fontsize=7.8)
 axa.legend(handles=[Line2D([],[],marker='o',color=PAL["tcga"],ls='',label=f'TCGA ({ev.get("TCGA","?")} events)'),
                     Line2D([],[],marker='o',color=PAL["hancock"],ls='',label=f'HANCOCK ({ev.get("HANCOCK","?")} events)')],
            loc="lower right",frameon=False,fontsize=6.2); tag(axa,"a")
@@ -133,14 +140,14 @@ axb.axvline(1,color="k",ls="--",lw=0.8); axb.set_yticks(y3); axb.set_yticklabels
 axb.set_xscale("log"); axb.xaxis.set_minor_locator(plt.NullLocator())
 axb.set_xticks([0.5,1,2]); axb.get_xaxis().set_major_formatter(plt.matplotlib.ticker.FixedFormatter(["0.5","1","2"]))
 axb.set_xlim(0.4,2.6)
-axb.set_xlabel("CPTAC ground-truth θ\ncontinuous HR per SD, whiskers 95% CI",fontsize=7)
-axb.set_title(f"CPTAC (HPV−, {ev.get('CPTAC','?')} events):\nno association even with true abundance",fontsize=7.6)
+axb.set_xlabel("CPTAC RNA-derived θ\ncontinuous HR per SD, whiskers 95% CI",fontsize=7)
+axb.set_title(f"CPTAC (HPV−, {ev.get('CPTAC','?')} events)",fontsize=7.6)
 tag(axb,"b")
-# (d,e) Macrophage 单队列陷阱
+# (c, d) Macrophage scores split at the median of each cohort.
 for k,(coh,letter) in enumerate([("TCGA","c"),("HANCOCK","d")]):
     axm=figS.add_subplot(gsS[1,k]); km_panel(axm,"Macrophage",coh,letter)
     if k==0: axm.set_ylabel("Overall survival",fontsize=8)
-figS.suptitle("Supplementary: cross-cohort replication filter, CPTAC power/HPV, and the single-cohort trap",
+figS.suptitle("Supplementary Figure 4. Exploratory survival comparisons",
               fontsize=9.8,y=0.99,fontweight="bold")
 figS.text(0.5,0.955,"Forest whiskers in (a) and (b): 95% CI of the hazard ratio; shaded bands in (c) and (d): 95% CI of the survival function",
           ha="center",va="top",fontsize=7.2,color="0.3")

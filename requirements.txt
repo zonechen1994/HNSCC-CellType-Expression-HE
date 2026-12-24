@@ -10,6 +10,9 @@ scikit-survival==0.27.0
 gseapy==1.1.12
 matplotlib>=3.8
 
+# --- Reading the supplementary survival workbooks ---
+openpyxl>=3.1
+
 # --- Running the per-figure notebooks ---
 jupyter
 nbconvert>=7
