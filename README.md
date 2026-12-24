@@ -20,7 +20,7 @@ python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx
 
 The revised outputs go to `results/`. The [Figure 2 guide](docs/figure2.md) also shows how to substitute freshly computed results for panels b–e. The original cached figures are retained for comparison.
 
-## Revised overall survival analysis
+## Overall survival analysis
 
 The primary analysis estimates hazard ratios for **all eight continuous abundance scores** per standard deviation of the TCGA out-of-fold predictions. It reports clinical adjustment, proportional hazards diagnostics, correction for multiple comparisons and external changes in Harrell’s C.
 
