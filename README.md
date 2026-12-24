@@ -1,5 +1,25 @@
 # Code for "Cell type-specific expression inferred from H&E predicts HPV status and prognosis in head and neck cancer"
 
+## Reproducing the revision
+
+| Analysis | Entry point | Details |
+| --- | --- | --- |
+| External RNA and gene overlap | [fig_ci_compute.py](figures/paper/fig_ci_compute.py) | [TCGA selection, whole-panel results and Figure 2](docs/figure2.md) |
+| Bulk protein and pseudobulk controls | [protein_ext_compute.py](figures/paper/protein_ext_compute.py) | [Image-only and RNA-assisted runs](docs/figure2.md#protein-measurements-and-weights) |
+| Calibration, ridge and direct CTransPath baselines | [Clinical comparisons](scripts/clinical_baselines.py) | [Additional files 7 and 8](docs/baselines.md) |
+| Continuous survival associations and discrimination | [prognosis_pred_abundance.py](scripts/prognosis_pred_abundance.py) | [Table 2 and Supplementary Figure 7](docs/survival.md) |
+
+The revised RNA and protein scripts select genes from TCGA alone, save the lists and check them before evaluating CPTAC. They report all evaluable genes alongside the TCGA-selected panels. The optional `--descriptive` switch writes the earlier CPTAC-selected results to separate files. No external correlation can add a gene to the TCGA panels.
+
+To redraw the revised Figure 2 from Additional file 4, set `SUPP` to the folder with the supplementary spreadsheets.
+
+```bash
+export SUPP="/path/to/supplementary/workbooks"
+python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx"
+```
+
+The revised outputs go to `results/`. The [Figure 2 guide](docs/figure2.md) also shows how to substitute freshly computed results for panels b–e. The original cached figures are retained for comparison.
+
 ## Revised overall survival analysis
 
 The primary analysis estimates hazard ratios for **all eight continuous abundance scores** per standard deviation of the TCGA out-of-fold predictions. It reports clinical adjustment, proportional hazards diagnostics, correction for multiple comparisons and external changes in Harrell’s C.
@@ -15,12 +35,12 @@ python scripts/prognosis_pred_abundance.py \
 
 This produces `results/survival/primary/Table2.csv` and the associated model results. The [survival guide](docs/survival.md) covers the alternative fold-file inputs, separate TCGA development and HANCOCK evaluation, secondary analyses, Supplementary Figure 7 and the checks against Additional file 5.
 
-The original Figure 4d–j and grouped Supplementary Figure 4 analyses are exploratory. Their original cutoffs used outcomes from both cohorts. The continuous analysis runs independently of those groups.
+The original grouping explored whether a common percentile for a given cell type could separate patients into groups with different overall survival in both TCGA and HANCOCK. Each cohort supplied its own score distribution and both supplied survival outcomes for selection. The original Figure 4d–j and grouped Supplementary Figure 4 results are exploratory. The revised primary models use continuous scores. Secondary analyses apply numerical thresholds derived in TCGA unchanged in HANCOCK.
 
 ## What is here
 
-    notebooks/                        one notebook per figure (Figure2 .. FigureS6); each sets the
-                                      root, regenerates its figure from the cache, and shows it inline
+    notebooks/                        Figure 2 uses Additional file 4. Other notebooks
+                                      show the original cached plots.
     make_figures.py                   redraw the original cached figure set
     scripts/                          pipeline, data preparation, and analysis scripts
     figures/paper/                    scripts that compute the cached statistics and draw every figure
@@ -55,19 +75,19 @@ predicted-abundance files under `run/`.
 
 The nine steps and the figures they produce:
 
-    fig_plot.py             Figure 2, Figure S1
+    fig_plot.py             Original Figure 2 (CPTAC-selected) and Figure S1
     fig4_immune_plot.py     Figure 3
     fig4_clinical_plot.py   Figure 4
     fig5_gsea_main.py       Figure 5
-    protein_ext_plot.py     Figure S2
+    protein_ext_plot.py     Original descriptive Figure S2
     s4_abundance_plot.py    Figure S3
     prognosis_plot.py       Figure S4
     interp_flagship_plot.py Figure S5
     go_two_cohorts_plot.py  Figure S6
 
 This command redraws the original cached plots. The manuscript revision includes
-additional panels and updated labels. Use the survival guide above for the revised
-Table 2 and Supplementary Figure 7. The plotting scripts leave all source estimates intact.
+additional panels and updated labels. Use the guides above for the revised
+Figure 2, Table 2 and Supplementary Figure 7. The plotting scripts leave all source estimates intact.
 
 One optional panel, the gene-set overlap matrix that accompanies Figure S6, also needs the
 per-patient expression predictions under `run/.../results/`, which are about 4.6 GB and are not
@@ -76,9 +96,7 @@ the rest continues.
 
 ## Per-figure notebooks
 
-`notebooks/` holds one notebook per figure, from `Figure2.ipynb` to `FigureS6.ipynb`. Each one
-sets `HNSC_ROOT`, regenerates its figure from the cache, and displays it inline when run. They use the same scripts as `make_figures.py`, so the two
-routes give identical figures. Figure 1 is a schematic of the study design and is not reproduced
+The revised `Figure2.ipynb` reads Additional file 4 from `SUPP`. The remaining notebooks redraw the original cached analyses. Figure 1 is a schematic of the study design and is not reproduced
 here. Figure 3 regenerates its IHC panels from cache and shows the spatial panel from a
 pre-rendered example; the full per-tile overlays for all three cohorts need the whole-slide images
 and the trained model.
@@ -93,7 +111,7 @@ The main steps are listed below.
    (`scripts/gen_format_labels.py`) and create the cross-validation splits (`scripts/06_make_splits.py`).
 4. Train (`scripts/gen_train.py`, which drives `code/SLIDE_EX_code`) and apply the trained models to
    the external cohorts (`scripts/hnsc_v2b_external.py`).
-5. Run the endpoint analyses. For overall survival, follow the [survival guide](docs/survival.md).
+5. Follow the revised [RNA and protein](docs/figure2.md), [baseline](docs/baselines.md) and [survival](docs/survival.md) guides.
 
 `scripts/fix_hancock_grade.py` corrects a defect in the HANCOCK pathology file, where the grading
 field stores the name of the p16 column for every p16-positive patient. The revised survival models do not use grade.

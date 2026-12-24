@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Render the 4 main + 3 supplementary HNSC figures as 300dpi PDF (+PNG preview)
-from the cache produced by fig_compute.py. English labels, embedded fonts."""
+"""Original cached plots. Use scripts/plot_figure2.py for the revised Figure 2.
+
+The original external panel was selected in CPTAC and is descriptive.
+"""
 import os, json, numpy as np, pandas as pd
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -69,6 +72,17 @@ def _pfmt(pp):
     ss=f"{pp:.0e}".replace("e-0","e-").replace("e+0","e+"); return f"P = {ss}"
 
 # ==================== FIGURE 2 — cell-type expression prediction ====================
+def overlap_tests():
+    """Recompute Fisher P from the counts in the original overlap cache."""
+    from scipy.stats import fisher_exact
+    data = L("gene_overlap")
+    for d in data.values():
+        other = d["universe"] - d["tcga_only"] - d["cptac_only"] - d["shared"]
+        table = [[d["shared"], d["tcga_only"]], [d["cptac_only"], other]]
+        d["p"] = fisher_exact(table, alternative="two-sided").pvalue
+    return data
+
+
 def fig2():
     ei=L("expr_internal"); ec=L("expr_cptac"); ex=L("expr_examples")
     fig=plt.figure(figsize=(12.4,13.0))
@@ -127,10 +141,10 @@ def fig2():
         _chi=[_cci[c]["ci_hi"] if c in _cci else ec[c] for c in ORDER]
         axc.bar(x,_cv,color=PAL["cptac"],width=0.7,
                 yerr=err_from_ci(_cv,_clo,_chi),capsize=CAPSIZE,error_kw=ERRKW)
-        _ctitle="External validation (CPTAC-HNSCC, n=110)"
+        _ctitle="CPTAC-selected genes (descriptive)"
     else:
         axc.bar(x,_cv,color=PAL["cptac"],width=0.7); _chi=_cv
-        _ctitle="External validation (CPTAC-HNSCC, n=110)"
+        _ctitle="CPTAC-selected genes (descriptive)"
     axc.axhline(0.4,color="grey",ls="--",lw=0.9)
     axc.set_xticks(x); axc.set_xticklabels(ORDER,rotation=40,ha="right")
     axc.set_ylabel("Top-1000 median PCC"); axc.set_ylim(0,0.6)
@@ -160,18 +174,18 @@ def fig2():
     else:
         _elo=_ev; _ehi=_ev
     axd.scatter(_iv,yy,s=34,color=PAL["tcga"],zorder=3,label="TCGA internal")
-    axd.scatter(_ev,yy,s=34,color=PAL["cptac"],zorder=3,label="CPTAC external")
+    axd.scatter(_ev,yy,s=34,color=PAL["cptac"],zorder=3,label="CPTAC-selected")
     axd.axvline(0.4,color="grey",ls="--",lw=0.9)
     axd.set_yticks(yy); axd.set_yticklabels(dorder)
     axd.set_xlim(min(0.15,min(_ilo+_elo)-0.02),max(0.6,max(_ihi+_ehi)+0.02))
     axd.set_xlabel("Top-1000 median PCC\nwhiskers: 95% CI, patient bootstrap\n(TCGA 1000, CPTAC 2000 resamples)",
                    fontsize=7.5)
-    axd.set_title("Per-cell transfer (modest decay)"); axd.legend(loc="lower right",frameon=False)
+    axd.set_title("Cohort-specific top 1,000"); axd.legend(loc="lower right",frameon=False)
     panel_tag(axd,"c")
     # (e) cross-cohort well-predicted gene overlap (Fig2e-style Venn stack)
     from matplotlib_venn import venn2, venn2_circles
     from matplotlib.patches import Patch
-    ov=L("gene_overlap"); evens=["Fibroblast","Malignant","Macrophage"]
+    ov=overlap_tests(); evens=["Fibroblast","Malignant","Macrophage"]
     esub=gridspec.GridSpecFromSubplotSpec(1,3,subplot_spec=gs[1,:],wspace=0.18)
     for k,ct in enumerate(evens):
         axe=fig.add_subplot(esub[0,k]); d=ov[ct]
@@ -191,7 +205,7 @@ def fig2():
                        loc="lower center",bbox_to_anchor=(0.5,-0.30),fontsize=6.2,frameon=False,
                        handlelength=1.1,labelspacing=0.3)
         if k==2:
-            axe.text(0.5,-0.14,"robustly-predicted genes (PCC > 0.4)\nhypergeometric test",
+            axe.text(0.5,-0.14,"robustly-predicted genes (PCC > 0.4)\ntwo-sided Fisher’s exact test",
                      transform=axe.transAxes,ha="center",va="top",fontsize=6,color="#555")
     # ===== (f,g) protein-level validation row =====
     from scipy.stats import gaussian_kde
@@ -464,7 +478,7 @@ def s3():
 
 # ==================== S4 — cross-cohort well-predicted gene overlap (Venn) ==========
 def _pfmt(p):
-    """Hypergeometric p as 'P < 10^-300' / 'P = 4×10^-265'."""
+    """Two-sided Fisher p as 'P < 10^-300' / 'P = 4×10^-265'."""
     if p<=0 or p<1e-300: return "$P < 10^{-300}$"
     import math
     e=int(math.floor(math.log10(p))); m=p/10**e
@@ -472,8 +486,8 @@ def _pfmt(p):
 
 def s4():
     from matplotlib_venn import venn2, venn2_circles
-    ov=L("gene_overlap")
-    # four robustly-predicted cell types (all hypergeometric P < 1e-80), descending overlap
+    ov=overlap_tests()
+    # four robustly-predicted cell types (all two-sided Fisher P < 1e-80), descending overlap
     cells=["Fibroblast","Malignant","Endothelial","Macrophage"]
     fig,axes=plt.subplots(2,2,figsize=(7.4,6.2)); axes=axes.ravel()
     for ax,ct in zip(axes,cells):
@@ -491,7 +505,7 @@ def s4():
         jac=d["shared"]/(d["tcga_only"]+d["cptac_only"]+d["shared"])
         ax.set_title(f"{ct}\n{_pfmt(d['p'])}   (Jaccard {jac:.2f})",fontsize=8.5)
     fig.suptitle("Supplementary Figure S4. Robustly-predicted genes (PCC > 0.4) overlap between cohorts\n"
-                 "TCGA-HNSC cross-validation vs CPTAC-HNSCC external validation (two-sided hypergeometric test)",
+                 "TCGA-HNSC cross-validation vs CPTAC-HNSCC external validation (two-sided Fisher’s exact test)",
                  fontsize=9,y=1.02)
     fig.tight_layout(); save(fig,"S4_gene_overlap")
 

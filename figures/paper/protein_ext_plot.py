@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""渲染 CPTAC-HNSCC 蛋白组外部验证 supplementary figure (S_protein)。
-读 cache/protein_ext.json,风格对齐 fig_plot.py,打磨为出版级 supp 图。"""
+"""Original descriptive CPTAC subgroups and RNA-assisted pseudobulk only.
+
+For the revised analysis use protein_ext_compute.py and scripts/plot_figure2.py.
+"""
 import os, json, numpy as np
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -95,7 +98,7 @@ def _err(vals,genesets):
 em=_err(mv,MALGENES); ep=_err(pv,PBGENES)
 EKW=dict(capsize=2.5,error_kw=dict(lw=0.8,ecolor="0.25"))
 b1=axb.bar(x-w/2,mv,w,color=PAL["cptac"],edgecolor="white",lw=0.5,label="Malignant prediction",yerr=em,**EKW)
-b2=axb.bar(x+w/2,pv,w,color=PAL["prot"],edgecolor="white",lw=0.5,label="Whole-tumor profile",yerr=ep,**EKW)
+b2=axb.bar(x+w/2,pv,w,color=PAL["prot"],edgecolor="white",lw=0.5,label="RNA-assisted pseudobulk",yerr=ep,**EKW)
 mtop=[v+(em[1][i] if em is not None else 0) for i,v in enumerate(mv)]
 ptop=[v+(ep[1][i] if ep is not None else 0) for i,v in enumerate(pv)]
 for xi,v,tp in zip(x-w/2,mv,mtop): axb.text(xi,tp+0.008,f"{v:.2f}",ha="center",fontsize=6.6,fontweight="bold")
@@ -106,7 +109,7 @@ tick=[f"{labels[i]}\nn={lm[steps[i]]['n']}" for i in range(len(steps))]
 axb.set_xticks(x); axb.set_xticklabels(tick,fontsize=6.8)
 axb.tick_params(axis="x",length=0,pad=3)
 axb.set_ylim(0,0.50); axb.set_ylabel("Predicted vs protein  median PCC")
-axb.set_title("Signal concentrates where expected",fontsize=8.6)
+axb.set_title("CPTAC-defined subgroups",fontsize=8.6)
 if em is not None or ep is not None:
     axb.set_xlabel("error bars: gene-level bootstrap 95% CI of the median (2000 resamples)",
                    fontsize=5.8,color="0.25",labelpad=2)
@@ -115,7 +118,7 @@ axb.legend(loc="upper left",frameon=False,fontsize=6.5,handlelength=1.2)
 axb.annotate("",xy=(3.0,0.455),xytext=(0.15,0.20),
              arrowprops=dict(arrowstyle="->",color="#999",lw=1.0,
                              connectionstyle="arc3,rad=-0.22"))
-axb.text(1.35,0.395,"increasing specificity",fontsize=6,color="#999",ha="center",
+axb.text(1.35,0.395,"CPTAC selection",fontsize=6,color="#999",ha="center",
          style="italic",rotation=14)
 tag(axb,"b")
 
@@ -169,7 +172,7 @@ for k,e in enumerate(C["examples"]):
         ax.set_ylabel("Measured protein (z-score)",fontsize=7); tag(ax,"d")
     ax.tick_params(labelsize=6.5)
 
-fig.suptitle("Protein-level orthogonal validation of H&E-inferred expression  (CPTAC-HNSCC)",
+fig.suptitle("Descriptive protein comparisons in CPTAC-HNSCC",
              fontsize=11,y=0.998,fontweight="bold")
 for ext in ("pdf","png"):
     fig.savefig(f"{OUT}/S_protein_validation.{ext}",dpi=300,bbox_inches="tight")

@@ -13,14 +13,22 @@ Use that archive for the saved model outputs, reapplying the model or retraining
     链接 (link):   https://pan.baidu.com/s/1OR5YpYBC4rENwHBIcXnc7Q?pwd=akv6
     提取码 (code): akv6
 
-Everything is in a single archive, `HNSC_data.tar` (about 16 GB). Its folders already mirror this
-repository, so you just extract it **into the repository root** and every file lands where the code
-expects it. No renaming, no moving:
+Use a fresh clone and a trusted local copy of `HNSC_data.tar` (about 16 GB).
+The legacy training folder includes relative links, including links for metadata and survival. Preserve the CSV files already in the repository. The following GNU tar command extracts the inputs used by the revised [RNA and protein](docs/figure2.md), [baseline](docs/baselines.md) and [survival](docs/survival.md) scripts. Run at the repository root.
 
-    export HNSC_ROOT=/path/to/HNSCC-CellType-Expression-HE
-    tar -xf HNSC_data.tar -C "$HNSC_ROOT"
+```bash
+export HNSC_ROOT="$PWD"
+tar --extract --skip-old-files --no-same-owner --directory "$HNSC_ROOT" \
+    --file /path/to/HNSC_data.tar --wildcards \
+    'run/TCGA_HNSC_oro_v2b/results/*' 'run/TCGA_HNSC_oro_v2b/breast_*_merged.pkl' \
+    'run/TCGA_HNSC/features.pkl' 'run/CPTAC_HNSC/features.pkl' 'run/HANCOCK/features.pkl'
+ln -s ../TCGA_HNSC/features.pkl run/TCGA_HNSC_oro_v2b/features.pkl
+```
 
-That places:
+For the original training workflow the remaining files can be unpacked separately with `tar --extract --skip-old-files --no-same-owner --file /path/to/HNSC_data.tar`. Pickles and model checkpoints should only be opened from a trusted source. The protein table and deconvolved RNA expression matrices are separate inputs.
+
+The main archived inputs are
+
 
     run/TCGA_HNSC_oro_v2b/results/     trained per-cell-type models + per-patient predictions (4.6 GB)
     run/TCGA_HNSC_oro_v2b/breast_*     deconvolved training labels (~0.5 GB)
@@ -29,6 +37,8 @@ That places:
     run/HANCOCK/features.pkl           CTransPath tile features, HANCOCK (5.8 GB)
 
 ## Files obtained from their original sources (not on Baidu)
+
+**CPTAC target measurements.** See [Figure 2](docs/figure2.md) for UMich TMT input options and the BayesPrism configuration. The bundled primary fractions suffice for the assisted protein comparison. Recomputing external RNA correlations additionally requires `Z_*.csv`.
 
 **Whole-slide images.** Public and too large to redistribute.
 - TCGA-HNSC: NIH Genomic Data Commons, https://portal.gdc.cancer.gov/projects/TCGA-HNSC

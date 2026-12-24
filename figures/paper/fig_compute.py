@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Compute + cache ALL per-sample arrays for the 4-figure HNSC paper set.
+"""Historical cached figure set with descriptive CPTAC-selected examples.
+
+For the revised RNA and protein analyses use fig_ci_compute.py and
+protein_ext_compute.py. See docs/figure2.md for input requirements.
+
 Reuses the exact logic from build_notebook_hnsc.py. Heavy part = HPV external
 (apply TCGA models to HANCOCK features on GPU0); everything else is cheap CPU
 from on-disk files. Each block caches independently so a late failure keeps
@@ -7,7 +11,8 @@ earlier results. Run once; fig_plot.py then renders 300dpi PDFs from the cache.
 """
 import os, re, json, glob, pickle, warnings, numpy as np, pandas as pd
 warnings.filterwarnings("ignore"); os.environ["PYTHONWARNINGS"]="ignore"
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
+from pathlib import Path
+os.chdir(os.environ.get("HNSC_ROOT", Path(__file__).resolve().parents[2]))
 
 TRAIN_RUN="run/TCGA_HNSC_oro_v2b"; CPTAC_RUN="run/CPTAC_HNSC"; HANCOCK_RUN="run/HANCOCK"
 TCGA_THETA="run/TCGA_HNSC/deconv/bayesprism_oropharyngeal_v2/theta.csv"
@@ -47,9 +52,10 @@ for ct in CTS:
     print(f"  {ct:12s} top1000={expr_pcc[ct]:.3f} full={expr_full[ct]:.3f} >0.4:{tcga_ng[ct]}")
 dump("expr_internal",{"top1000":expr_pcc,"full":expr_full,"ngenes":tcga_ng})
 
-# CPTAC external top-1000 median PCC (from v2b_external.log, cell types validated on disk)
-cptac_expr={"Malignant":0.417,"B cell":0.325,"Dendritic":0.377,"Endothelial":0.413,
-            "Fibroblast":0.417,"Macrophage":0.358,"Mast":0.232,"T cell":0.380}
+# Original comparison only. The genes here were selected in CPTAC.
+with open(f"{CACHE}/expr_cptac_ci.json") as f:
+    described = json.load(f)
+cptac_expr = {ct: round(values["point"], 3) for ct, values in described.items()}
 dump("expr_cptac",cptac_expr)
 
 # ================= 2. example gene scatters (Fig2b) =================
@@ -213,7 +219,7 @@ if os.path.exists(f"{CACHE}/hpv_roc.npz") and os.path.exists(f"{CACHE}/hpv_perce
     import sys; sys.exit(0)
 print("=== Starting HPV external (GPU) ===")
 # ================= 9. HPV ROC internal + external (Fig4a) — GPU =================
-import sys; sys.path.insert(0, os.environ.get("HNSC_ROOT",os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))+"/code/SLIDE_EX_code/SLIDE_EX_code/prediction")
+import sys; sys.path.insert(0, os.getcwd()+"/code/SLIDE_EX_code/SLIDE_EX_code/prediction")
 import torch
 DEV=torch.device("cuda:0" if torch.cuda.is_available() else "cpu"); print("  device",DEV)
 from model_MLP import MLP_regression

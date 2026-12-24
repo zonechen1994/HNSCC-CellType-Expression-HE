@@ -1,0 +1,103 @@
+# Revised RNA and protein evaluation
+
+The primary comparisons use the **whole panel** and **genes selected in TCGA**. The original CPTAC-selected subsets are available separately for descriptive comparisons in Supplementary Figures 2 and 9. Their intervals condition on selection in the evaluation cohort.
+
+## Redraw the figure from the submitted tables
+
+Run from the repository root with Python 3.12 and the packages in [requirements.txt](../requirements.txt). Point `SUPP` at the directory containing the supplementary spreadsheets. No feature archive is needed for this step.
+
+```bash
+export SUPP="/path/to/supplementary/workbooks"
+python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx"
+```
+
+The plotter writes `results/figure2/Figure_2.pdf` and `Figure_2.png`. It draws the seven panels from the Figure 2 sheets. Panel a uses the supplied internal bootstrap estimates. Panels f and g use the supplied paired marker values, with 2,000 patient draws for each correlation and an ordinary least-squares fit with a 95% confidence band. These selected examples are descriptive. The layout may differ slightly from the typeset PDF.
+
+## Recompute panels b–e
+
+Use the [model and feature archive](../DATA.md) and PyTorch 2.6.0. Computation runs on CPU. The protein step can use the locally cached UMich TMT table in cptac 1.5.14 or a local copy supplied via `--proteomics`. Patient-level data stay local. The supplementary spreadsheets are used only for checking and plotting.
+
+### Select genes in TCGA
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python figures/paper/fig_ci_compute.py --stage develop
+```
+
+Only files under `run/TCGA_HNSC_oro_v2b` are used here. For each cell type, the second column in each of the five `coef_slope.txt` files gives the held-out gene-wise PCC in gene-file order. The script takes the mean over the five folds, ranks complete genes by decreasing mean with gene symbol as the tie-breaker, and saves the first 1,000 per cell type in `results/figure2/TCGA_locks.csv`. The same list is used for the malignant profile in the protein analysis.
+
+Both programs check the saved lists against the TCGA ranks before opening CPTAC inputs. The default `--stage all` creates the lists if missing and then evaluates them. Use `--stage evaluate` to require a saved file. An edited or inconsistent panel raises an error. Use a new `--out` directory for another analysis. Missing genes are never replaced.
+
+### Protein measurements and weights
+
+The archived feature file and metadata give predictions for 112 patients. The UMich table provides tumor measurements for 110 of them. The program removes normal specimens with a .N suffix, keeps the first protein entry for each gene and requires at least 30 measurements and nonzero variation. Each correlation is computed across patients with that measurement. Missing proteins are not set to zero.
+
+```bash
+# Uses H&E features, frozen models, TCGA controls and measured bulk proteins.
+python figures/paper/protein_ext_compute.py --stage evaluate --image-only
+# Also calculates the paired comparator using the supplied CPTAC RNA fractions.
+python figures/paper/protein_ext_compute.py --stage evaluate
+```
+
+If the CPTAC data package is unavailable, append `--proteomics /path/to/umich.tsv` to either command. The tab-separated table should have unique patient IDs in the first column and one column per gene, retaining the first occurrence in the source. The measurements must already be on the scale returned by `Hnscc(no_internet=True).get_proteomics("umich")`.
+
+The image-only command never opens CPTAC RNA files. It writes to `image_only/` below the output directory. Both runs use the same H&E predictions and the same protein-matched patients. Each expression profile is transformed with `expm1`, weighted on the linear scale, summed across cell types and transformed with `log1p`. A missing lineage target contributes zero to that sum.
+
+| Profile | Inputs for the mixture | Genes | Median PCC |
+| --- | --- | ---: | ---: |
+| Image only | Clip negative H&E scores to zero and normalize within patient | 9,766 | 0.138 |
+| RNA assisted | CPTAC bulk RNA deconvolution fractions | 9,766 | 0.174 |
+| Fixed TCGA weights | Mean fractions from all 442 TCGA held-out labels | 9,766 | 0.114 |
+| Composition only | Patient-specific image weights and cohort-mean linear profiles | 9,766 | 0.061 |
+| Malignant, all evaluable | Predicted malignant profile | 9,764 | 0.111 |
+| Malignant, TCGA-selected | Same profile restricted to measurable panel members | 569 | 0.314 |
+
+Clipping is restricted to mixture construction. Raw scores enter calibration and survival analyses. Agreement with bulk protein is a tissue-level comparison and cannot establish cellular origin.
+
+### External RNA reference
+
+The distribution includes the primary `theta.csv` and bulk counts. The eight `Z_*.csv` expression matrices must come from deconvolution. If the study matrices are available, use their directory directly. Otherwise follow the [reference data instructions](../DATA.md) and run the following from the repository root with Scanpy and R with Matrix, data.table, jsonlite and BayesPrism 2.2.3. The input is `data/refs/Oropharyngeal_HPVmix/oropharyngeal.h5ad`. The configuration writes to a separate directory so the supplied fractions stay intact.
+
+```bash
+python scripts/convert_oropharyngeal_ref_v2.py
+Rscript scripts/mtx_to_rds_v2.R
+Rscript scripts/run_bayesprism_generic.R scripts/cptac_reference.json all 16
+export REF=run/CPTAC_HNSC/deconv/replicated_oropharyngeal
+```
+
+For the original matrices set `REF=run/CPTAC_HNSC/deconv/bayesprism_oropharyngeal`. A new deconvolution can differ from the study matrices due to sampling or software versions. The verification commands below compare with the original study.
+
+```bash
+python figures/paper/fig_ci_compute.py --stage evaluate --reference "$REF"
+python scripts/gene_overlap_analysis.py
+python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx" \
+    --results results/figure2
+```
+
+Panel b reports the median across gene-wise Pearson correlations between predicted expression and deconvolved RNA in 110 patients. For malignant cells the TCGA-selected median is 0.327 (95% CI 0.255–0.414). The corresponding whole-panel median is 0.145 across 19,352 genes.
+
+For panel e, the program pools the held-out TCGA predictions across folds, calculates the per-gene PCC within each cohort, and applies the threshold PCC > 0.4 independently in each. The overlap uses two-sided Fisher exact tests on the common measured gene universe. The standalone command reuses `RNA_per_gene.csv`. This analysis does not determine the TCGA panel.
+
+### Optional sensitivity and descriptive results
+
+Supply the Puram and multisite BayesPrism output directories in that order for the matched three-reference comparison. Each must include one `Z_*.csv` per cell type. The additional references are separate study intermediates. Omit `--references` and its two paths to run only the primary reference.
+
+```bash
+python figures/paper/fig_ci_compute.py --stage evaluate --reference "$REF" \
+    --references /path/to/puram /path/to/multisite --descriptive
+python figures/paper/protein_ext_compute.py --stage evaluate --reference "$REF" --descriptive
+```
+
+The optional `--descriptive` switch adds `RNA_conditional.csv` or `Protein_conditional.csv`. The RNA comparison selects by the observed CPTAC PCC and holds the top 1,000 fixed for 2,000 draws. The malignant-profile median is 0.417. The protein comparison uses the original CPTAC prediction–RNA and RNA–protein correlations. Requiring both to exceed 0.4 gives 257 genes and a median of 0.393. Neither selected result is an independent performance estimate.
+
+All primary intervals are pointwise 95% percentile intervals with fixed models and panels. Each of 1,000 draws resamples patients with replacement using seed 42. The same draws are used in all paired contrasts. Undefined correlations are omitted within each draw. The matched reference comparison omits a gene from all three medians if it is constant in any reference in a draw.
+
+### Verify the numbers
+
+```bash
+python tests/verify_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx" \
+    --file6 "$SUPP/Additional_file_6_Source_data.xlsx" --check-image-only
+python -m unittest discover -s tests -v
+```
+
+Add `--descriptive` or `--references` to the verifier when those computations have been run. Omit `--check-image-only` if the standalone run was skipped. The verifier checks identities, panel sizes, estimates and limits. The external whole-panel intervals in the workbook come from the [paired ridge comparison](baselines.md). Averaging across slides before or after an affine layer can introduce small floating-point differences. The numerical tolerance is 0.000001. The overlap table reports P to three significant digits and Jaccard indices to three decimals.

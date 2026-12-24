@@ -1,134 +1,213 @@
-#!/usr/bin/env python3
-"""计算并缓存 CPTAC-HNSCC 蛋白组外部验证 supp 图所需数据 -> cache/protein_ext.json
-H&E预测细胞型表达(TCGA训) -> CPTAC -> vs 实测bulk蛋白(TMT umich) per-gene PCC(跨病人)。
-比法: Malignant代理 + theta加权伪bulk。分层: 实测mRNA-protein天花板 & 预测-vs-RNA好坏。"""
-import os, re, json, numpy as np, pandas as pd, torch, sys
-os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
-from scipy.stats import pearsonr
-sys.path.insert(0, "code/SLIDE_EX_code/SLIDE_EX_code/prediction")
-from model_MLP import MLP_regression
-dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-RUN, RES, CRUN = "run/TCGA_HNSC_oro_v2b", "run/TCGA_HNSC_oro_v2b/results", "run/CPTAC_HNSC"
-ZDIR = f"{CRUN}/deconv/bayesprism_oropharyngeal"
-CACHE = "figures/paper/cache"
-CTS = list(pd.read_csv(f"{RUN}/cell_types_file.csv")["cell_types"])
-slug = lambda ct: re.sub(r'[^A-Za-z0-9]+', '_', ct)
+"""Figure 2c,d. Compare frozen H&E predictions with CPTAC bulk TMT measurements.
 
-cf = np.load(f"{CRUN}/features.pkl", allow_pickle=True)
-sids = [f[0] for f in cf]
-CX = [torch.tensor(np.asarray(f[1]), dtype=torch.float32) for f in cf]
-meta = pd.read_csv(f"{CRUN}/metadata.csv"); s2c = dict(zip(meta["Slide.ID"], meta["case"]))
+Use --image-only to run without any CPTAC RNA inputs. The default also reports
+RNA-assisted weights as a comparator. --descriptive separately reproduces the
+original CPTAC-selected subgroups. See docs/figure2.md.
+"""
 
-def predict_ct(ct):
-    gf = f"{RUN}/breast_{ct}_gene_file.csv"
-    if not os.path.exists(gf): return None
-    genes = list(pd.read_csv(gf)["gene"])
-    pred = np.zeros((len(CX), len(genes))); n = 0
-    for ik in range(5):
-        mp = f"{RES}/{ct}_preds/result_{ik}_0/model_trained.pth"
-        if not os.path.exists(mp): continue
-        m = MLP_regression(768, 768, len(genes), 0.2, None)
-        m.load_state_dict(torch.load(mp, map_location=dev)); m.to(dev).eval()
-        with torch.no_grad():
-            pred += np.vstack([m(x.to(dev)).cpu().numpy() for x in CX]); n += 1
-    if n == 0: return None
-    pred /= n
-    dp = pd.DataFrame(pred, index=[s2c.get(s) for s in sids], columns=genes)
-    return dp.groupby(level=0).mean()
+import argparse
+import sys
+from pathlib import Path
 
-print("predicting cell types ...")
-preds = {ct: predict_ct(ct) for ct in CTS}
-preds = {k: v for k, v in preds.items() if v is not None}
-mal = preds["Malignant"]
+import numpy as np
+import pandas as pd
 
-# theta 加权伪bulk
-theta = pd.read_csv(f"{ZDIR}/theta.csv", index_col=0)
-pts_all = mal.index
-gene_union = sorted(set().union(*[set(v.columns) for v in preds.values()]))
-pb_lin = pd.DataFrame(0.0, index=pts_all, columns=gene_union)
-for ct, dp in preds.items():
-    if ct not in theta.columns: continue
-    lin = np.expm1(dp.reindex(pts_all))
-    w = theta.reindex(pts_all)[ct].values[:, None]
-    pb_lin += lin.reindex(columns=gene_union).fillna(0.0).values * w
-pbulk = np.log1p(pb_lin)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from validation_inputs import (
+    EXTERNAL,
+    N_FOLDS,
+    PRIMARY,
+    TRAIN,
+    add_arguments,
+    load_features,
+    predict,
+    prepare_panels,
+    read_matrix,
+)
+from validation_stats import correlations, estimate, panel_median, patient_weights
 
-# 蛋白
-import cptac
-prot = cptac.Hnscc().get_proteomics("umich")
-prot.columns = prot.columns.get_level_values(0)
-prot = prot.loc[[s for s in prot.index if not str(s).endswith(".N")]]
-prot = prot.loc[:, ~prot.columns.duplicated()]
+COLUMNS = [
+    "Profile or contrast",
+    "Panel",
+    "Statistic",
+    "Patients",
+    "Genes",
+    "Estimate",
+    "95% CI low",
+    "95% CI high",
+    "Patient resamples",
+    "Selection",
+]
 
-# 实测 mRNA-protein 天花板(实测bulk RNA vs 蛋白)
-rna = pd.read_csv(f"{CRUN}/deconv/cptac_bulk_counts.tsv.gz", sep="\t", index_col=0).T
-cpm = np.log1p(rna.div(rna.sum(1), axis=0) * 1e6)
-def per_gene_pcc(A, B, minn=30):
-    pts = [p for p in A.index if p in B.index]
-    genes = [g for g in A.columns if g in B.columns]
-    A2, B2 = A.loc[pts, genes], B.loc[pts, genes]
-    out = {}
-    for g in genes:
-        a, b = A2[g].values, B2[g].values
-        m = ~np.isnan(b)
-        if m.sum() >= minn and np.nanstd(a[m]) > 1e-9 and np.nanstd(b[m]) > 1e-9:
-            out[g] = pearsonr(a[m], b[m])[0]
-    return out
-ceil = per_gene_pcc(cpm, prot)                       # gene -> r (实测RNA vs 蛋白)
 
-# 预测 vs 蛋白
-mal_prot = per_gene_pcc(mal, prot)
-pb_prot = per_gene_pcc(pbulk, prot)
+def read_proteins(path):
+    if path:
+        table = pd.read_csv(path, sep="\t", index_col=0)
+    else:
+        import cptac
 
-# 预测 vs RNA(反卷积真值, Malignant)——"预测好"分层
-Zm = pd.read_csv(f"{ZDIR}/Z_Malignant.csv", index_col=0)
-Zmc = np.log1p(Zm.div(Zm.sum(1).replace(0, np.nan), axis=0) * 1e6).fillna(0.0)
-mal_rna = per_gene_pcc(mal, Zmc)
+        table = cptac.Hnscc(no_internet=True).get_proteomics("umich").copy()
+        table.columns = table.columns.get_level_values(0)
+    table = table.loc[~table.index.astype(str).str.endswith(".N"), ~table.columns.duplicated()]
+    if not table.index.is_unique or table.index.hasnans:
+        raise ValueError("Expected one proteome per patient")
+    return table
 
-hi = {g for g, r in ceil.items() if r > 0.4}          # 天花板高
-well = {g for g, r in mal_rna.items() if r > 0.4}     # 预测好(malignant)
 
-def strata_stats(dd, genesets):
-    out = {}
-    for name, gs in genesets.items():
-        vals = np.array([dd[g] for g in dd if (gs is None or g in gs)])
-        out[name] = {"median": float(np.median(vals)), "n": int(len(vals)),
-                     "frac04": float((vals > 0.4).mean())}
-    return out
+def image_weights(scores):
+    """Normalize only for mixing profiles. The raw scores are left unchanged."""
+    nonnegative = scores.clip(lower=0)
+    totals = nonnegative.sum(axis=1)
+    if not np.isfinite(scores).all().all() or (totals <= 0).any():
+        raise ValueError("Invalid scores or no positive weight for a patient")
+    return nonnegative.div(totals, axis=0)
 
-STRAT = {"All": None, "High ceiling": hi, "Well-predicted": well, "Both": hi & well}
-ladder_pb = strata_stats(pb_prot, STRAT)
-ladder_mal = strata_stats(mal_prot, STRAT)
 
-# 示例基因: 双高集里 预测(malignant) vs 蛋白 r 最高的3个
-both = [g for g in mal_prot if g in hi and g in well]
-both_sorted = sorted(both, key=lambda g: -mal_prot[g])
-examples = []
-for g in both_sorted[:6]:
-    pts = [p for p in mal.index if p in prot.index]
-    a = mal.loc[pts, g].values; b = prot.loc[pts, g].values
-    m = ~np.isnan(b)
-    if m.sum() < 60: continue
-    examples.append({"gene": g, "pred": a[m].tolist(), "prot": b[m].tolist(),
-                     "r": mal_prot[g], "ceil": ceil[g], "rna": mal_rna[g]})
-    if len(examples) == 3: break
+def tcga_mean(train, cells):
+    # The five non-overlapping test label files together cover the training cohort.
+    base = train / "results/cell_fraction_preds"
+    y = np.vstack([np.loadtxt(base / f"result_{k}_0/test_labels.txt") for k in range(N_FOLDS)])
+    if y.shape != (442, len(cells)) or np.any(y < 0) or not np.allclose(y.sum(1), 1):
+        raise ValueError("Expected the 442 TCGA reference fraction vectors in training order")
+    return pd.Series(y.mean(0), index=cells)
 
-# panel c 用: 每基因 (天花板r, 预测vs蛋白r) —— 用伪bulk
-scatter_genes = [g for g in pb_prot if g in ceil]
-cache = {
-    "ceiling_all": [ceil[g] for g in ceil],
-    "ceil_median": float(np.median(list(ceil.values()))),
-    "ladder_pb": ladder_pb, "ladder_mal": ladder_mal,
-    "dist_all": [pb_prot[g] for g in pb_prot],
-    "dist_both": [mal_prot[g] for g in both],
-    "sc_ceil": [ceil[g] for g in scatter_genes],
-    "sc_pred": [pb_prot[g] for g in scatter_genes],
-    "sc_well": [int(g in well) for g in scatter_genes],
-    "examples": examples,
-    "n_patients": int(len([p for p in mal.index if p in prot.index])),
-}
-os.makedirs(CACHE, exist_ok=True)
-json.dump(cache, open(f"{CACHE}/protein_ext.json", "w"))
-print("cached protein_ext.json | pb All med=%.3f  Both(mal) med=%.3f  ceil med=%.3f" %
-      (ladder_pb["All"]["median"], ladder_mal["Both"]["median"], cache["ceil_median"]))
-print("examples:", [(e["gene"], round(e["r"],2)) for e in examples])
+
+def pseudobulk(profiles, columns, image, fixed, assisted=None):
+    """Mix log1p CPM profiles on the linear scale. Missing lineage targets contribute zero."""
+    tasks = ["Image only", "Fixed TCGA weights", "Composition only"]
+    if assisted is not None:
+        if not (assisted.index.equals(image.index) and assisted.columns.equals(image.columns)):
+            raise ValueError("Misaligned RNA and H&E weights")
+        if (assisted < 0).any().any() or not np.allclose(assisted.sum(1), 1):
+            raise ValueError("Invalid RNA fractions")
+        tasks.append("RNA assisted")
+    mix = {k: pd.DataFrame(0.0, index=image.index, columns=columns) for k in tasks}
+    for cell in image:
+        pred = profiles[cell]
+        if not image.index.equals(pred.index):
+            raise ValueError("Misaligned patient predictions")
+        shared = pred.columns.intersection(columns)
+        linear = np.expm1(pred[shared])
+        mix["Image only"].loc[:, shared] += linear.mul(image[cell], axis=0)
+        mix["Fixed TCGA weights"].loc[:, shared] += linear * fixed[cell]
+        # Composition-only control fixes each profile at the CPTAC mean for that cell type.
+        mix["Composition only"].loc[:, shared] += np.outer(image[cell], linear.mean(axis=0))
+        if assisted is not None:
+            mix["RNA assisted"].loc[:, shared] += linear.mul(assisted[cell], axis=0)
+    return {name: np.log1p(frame) for name, frame in mix.items()}
+
+
+def evaluate(args, genes, panels):
+    train, cohort = args.root / TRAIN, args.root / EXTERNAL
+    directory = args.reference or cohort / PRIMARY
+    features = load_features(cohort)
+    cells = list(genes)
+    scores = predict(train, features, "cell_fraction", cells)
+    measured = read_proteins(args.proteomics)
+    patients = scores.index.intersection(measured.index).sort_values()
+    if len(patients) < 30:
+        raise ValueError("Fewer than 30 patients with H&E and protein")
+    measured = measured.loc[patients]
+    protein = measured.loc[:, (measured.count() >= 30) & (measured.std() > 1e-9)]
+    image = image_weights(scores.loc[patients])
+    fixed = tcga_mean(train, cells)
+    assisted = None
+    if not args.image_only:
+        assisted = read_matrix(directory / "theta.csv", patients)[cells]
+    profiles = {
+        cell: predict(train, features, cell, cols).loc[patients] for cell, cols in genes.items()
+    }
+    shared = sorted(set(protein.columns).intersection(set().union(*genes.values())))
+    mixes = pseudobulk(profiles, shared, image, fixed, assisted)
+    weights = patient_weights(len(patients))
+    out = args.out / "image_only" if args.image_only else args.out
+    out.mkdir(parents=True, exist_ok=True)
+    rows, summaries, results = [], {}, {}
+    per_gene = pd.DataFrame({"gene": shared, "n": protein[shared].count().values})
+    names = {
+        "Image only": "image_weight",
+        "Fixed TCGA weights": "fixed_tcga",
+        "Composition only": "composition_only",
+        "RNA assisted": "RNA_theta",
+    }
+
+    def add(name, panel, n, values, kind="Median PCC", selection="Fixed"):
+        rows.append(
+            [name, panel, kind, len(patients), n, *estimate(values), len(values) - 1, selection]
+        )
+        print(f"{name}, {panel}: {n} genes, {values[0]:.6f}", flush=True)
+
+    for name, x in {"Malignant": profiles["Malignant"], **mixes}.items():
+        g = x.columns.intersection(protein.columns)
+        r = correlations(x[g], protein[g], weights)
+        if not np.isfinite(r[0]).all():
+            raise ValueError(f"Constant prediction in {name}, check the common evaluation set")
+        n, values = panel_median(r, g)
+        add(name, "All", n, values)
+        summaries[name] = values
+        if name == "Malignant":
+            n, values = panel_median(r, g, panels[name])
+            add(name, "TCGA-locked", n, values)
+            pd.DataFrame({"Name": g, "protein_pcc": r[0], "locked": g.isin(panels[name])}).to_csv(
+                out / "Malignant_protein_per_gene.csv", index=False
+            )
+        else:
+            if not g.equals(pd.Index(shared)):
+                raise ValueError("Pseudobulk contrasts require the same genes")
+            per_gene[names[name]] = r[0]
+        if args.descriptive and name in ("Malignant", "RNA assisted"):
+            results[name] = (g, r)
+
+    for other, label in [
+        ("RNA assisted", "RNA assisted"),
+        ("Fixed TCGA weights", "fixed weights"),
+        ("Composition only", "composition only"),
+    ]:
+        if other in summaries:
+            add(
+                "Image only minus " + label,
+                "All",
+                len(shared),
+                summaries["Image only"] - summaries[other],
+                "Paired difference",
+            )
+    pd.DataFrame(rows, columns=COLUMNS).to_csv(out / "Protein_CIs.csv", index=False)
+    per_gene.to_csv(out / "Protein_weight_controls.csv", index=False)
+
+    if args.descriptive:
+        from conditional_panels import descriptive_protein
+
+        strata = descriptive_protein(
+            profiles["Malignant"], protein, cohort / "deconv/cptac_bulk_counts.tsv.gz", directory
+        )
+        rows = []
+        for name, (g, r) in results.items():
+            for label, selected in strata.items():
+                n, values = panel_median(r, g, selected)
+                add(name, label, n, values, selection="CPTAC-selected, conditional")
+        pd.DataFrame(rows, columns=COLUMNS).to_csv(out / "Protein_conditional.csv", index=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
+    parser.add_argument(
+        "--image-only",
+        action="store_true",
+        help="Run without any CPTAC RNA, write under OUT/image_only/",
+    )
+    parser.add_argument(
+        "--proteomics",
+        type=Path,
+        help="Optional patient by gene TSV exported from UMich TMT, first column IDs",
+    )
+    args = parser.parse_args()
+    if args.image_only and args.descriptive:
+        parser.error("CPTAC-selected strata require RNA. Omit --descriptive for --image-only.")
+    genes, panels = prepare_panels(args.root / TRAIN, args.out, args.stage)
+    if args.stage != "develop":
+        evaluate(args, genes, panels)
+
+
+if __name__ == "__main__":
+    main()

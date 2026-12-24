@@ -9,8 +9,9 @@ lifelines==0.30.3
 scikit-survival==0.27.0
 gseapy==1.1.12
 matplotlib>=3.8
+matplotlib-venn==1.1.2
 
-# --- Reading the supplementary survival workbooks ---
+# --- Reading the supplementary workbooks ---
 openpyxl>=3.1
 
 # --- Running the per-figure notebooks ---
@@ -18,6 +19,8 @@ jupyter
 nbconvert>=7
 nbformat>=5
 
+# The Figure 2 and baseline refits require torch. The default protein reader
+# also requires cptac and a local UMich cache. See docs/figure2.md.
 # --- Full pipeline from raw data (deconvolution, training, applying the model) ---
 # torch==2.6.0
 # torchvision==0.21.0

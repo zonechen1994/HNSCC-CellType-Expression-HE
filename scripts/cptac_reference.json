@@ -1,0 +1,15 @@
+{
+  "ref_dir": "data/refs/Oropharyngeal_HPVmix",
+  "annotation_file": "annotation_v2.txt",
+  "umi_rds": "Oropharyngeal_UMI_v2.rds",
+  "barcode_col": "barcode",
+  "celltype_col": "Cell_type",
+  "subtype_col": null,
+  "origin_col": null,
+  "origin_keep": [],
+  "drop_types": [],
+  "malignant_key": "Malignant",
+  "bulk_file": "run/CPTAC_HNSC/deconv/cptac_bulk_counts.tsv.gz",
+  "out_dir": "run/CPTAC_HNSC/deconv/replicated_oropharyngeal",
+  "use_subtype_as_state": false
+}
