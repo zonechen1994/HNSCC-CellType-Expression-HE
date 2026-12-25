@@ -7,7 +7,7 @@
 | External RNA and gene overlap | [fig_ci_compute.py](figures/paper/fig_ci_compute.py) | [TCGA selection, whole-panel results and Figure 2](docs/figure2.md) |
 | Bulk protein and pseudobulk controls | [protein_ext_compute.py](figures/paper/protein_ext_compute.py) | [Image-only and RNA-assisted runs](docs/figure2.md#protein-measurements-and-weights) |
 | Calibration, ridge and direct CTransPath baselines | [Clinical comparisons](scripts/clinical_baselines.py) | [Additional files 7 and 8](docs/baselines.md) |
-| Continuous survival associations and discrimination | [prognosis_pred_abundance.py](scripts/prognosis_pred_abundance.py) | [Table 2 and Supplementary Figure 7](docs/survival.md) |
+| Continuous survival associations and discrimination | [prognosis_pred_abundance.py](scripts/prognosis_pred_abundance.py) | [Figure 4, Table 2 and Supplementary Figures 4 and 7](docs/survival.md) |
 
 The revised RNA and protein scripts select genes from TCGA alone, save the lists and check them before evaluating CPTAC. They report all evaluable genes alongside the TCGA-selected panels. The optional `--descriptive` switch writes the earlier CPTAC-selected results to separate files. No external correlation can add a gene to the TCGA panels.
 
@@ -33,13 +33,21 @@ python scripts/prognosis_pred_abundance.py \
     --file8 "$SUPP/Additional_file_8_Baselines.xlsx"
 ```
 
-This produces `results/survival/primary/Table2.csv` and the associated model results. The [survival guide](docs/survival.md) covers the alternative fold-file inputs, separate TCGA development and HANCOCK evaluation, secondary analyses, Supplementary Figure 7 and the checks against Additional file 5.
+This produces `results/survival/primary/Table2.csv` and the model estimates. Draw Figure 4 directly from this run and the HPV data in Additional file 4.
 
-The original grouping explored whether a common percentile for a given cell type could separate patients into groups with different overall survival in both TCGA and HANCOCK. Each cohort supplied its own score distribution and both supplied survival outcomes for selection. The original Figure 4d–j and grouped Supplementary Figure 4 results are exploratory. The revised primary models use continuous scores. Secondary analyses apply numerical thresholds derived in TCGA unchanged in HANCOCK.
+```bash
+python scripts/plot_figure4.py --figure 4 \
+    --file4 "$SUPP/Additional_file_4_Source_Data.xlsx" --results results/survival
+```
+
+[Figure 4](scripts/plot_figure4.py) shows HPV and p16 analyses in a-c, adjusted continuous hazard ratios in d and the change in Harrell’s C after adding each score separately in e. See the [survival guide](docs/survival.md) to draw the figures from published estimates or to run the TCGA and HANCOCK stages separately.
+
+Supplementary Figure 4 shows exploratory survival comparisons. Both cohorts’ outcomes informed the shared percentiles. Supplementary Figure 7 shows the secondary analyses using numerical cutoffs derived in TCGA and applied unchanged in HANCOCK.
 
 ## What is here
 
-    notebooks/                        Figure 2 uses Additional file 4. Other notebooks
+    notebooks/                        Figure 2, Figure 4 and Figure S4 use the
+                                      supplementary workbooks. Other notebooks
                                       show the original cached plots.
     make_figures.py                   redraw the original cached figure set
     scripts/                          pipeline, data preparation, and analysis scripts
@@ -77,17 +85,17 @@ The nine steps and the figures they produce:
 
     fig_plot.py             Original Figure 2 (CPTAC-selected) and Figure S1
     fig4_immune_plot.py     Figure 3
-    fig4_clinical_plot.py   Figure 4
+    fig4_clinical_plot.py   Original cached Figure 4 (exploratory groups)
     fig5_gsea_main.py       Figure 5
     protein_ext_plot.py     Original descriptive Figure S2
     s4_abundance_plot.py    Figure S3
-    prognosis_plot.py       Figure S4
+    prognosis_plot.py       Original cached Figure S4
     interp_flagship_plot.py Figure S5
     go_two_cohorts_plot.py  Figure S6
 
 This command redraws the original cached plots. The manuscript revision includes
 additional panels and updated labels. Use the guides above for the revised
-Figure 2, Table 2 and Supplementary Figure 7. The plotting scripts leave all source estimates intact.
+Figures 2 and 4, Table 2 and Supplementary Figures 4 and 7. The plotting scripts leave all source estimates intact.
 
 One optional panel, the gene-set overlap matrix that accompanies Figure S6, also needs the
 per-patient expression predictions under `run/.../results/`, which are about 4.6 GB and are not
@@ -96,7 +104,7 @@ the rest continues.
 
 ## Per-figure notebooks
 
-The revised `Figure2.ipynb` reads Additional file 4 from `SUPP`. The remaining notebooks redraw the original cached analyses. Figure 1 is a schematic of the study design and is not reproduced
+`Figure2.ipynb` and `FigureS4.ipynb` read Additional file 4 from `SUPP`. `Figure4.ipynb` also reads Additional file 5 or the primary model outputs. The remaining notebooks redraw the original cached analyses. Figure 1 is a schematic of the study design and is not reproduced
 here. Figure 3 regenerates its IHC panels from cache and shows the spatial panel from a
 pre-rendered example; the full per-tile overlays for all three cohorts need the whole-slide images
 and the trained model.

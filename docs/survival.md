@@ -4,7 +4,7 @@
 
 ## Inputs and software
 
-Use Python 3.12 with the packages in [requirements.txt](../requirements.txt). The survival scripts use NumPy, pandas, SciPy, scikit-learn, lifelines and openpyxl. Matplotlib draws Supplementary Figure 7. Only the optional TCGA maxstat analysis needs R and survminer 0.5.2.
+Use Python 3.12 with the packages in [requirements.txt](../requirements.txt). The survival scripts use NumPy, pandas, SciPy, scikit-learn, lifelines and openpyxl. Matplotlib draws Figure 4 and Supplementary Figures 4 and 7. Only the optional TCGA maxstat analysis needs R and survminer 0.5.2.
 
 Run the commands from the repository root. Set `SUPP` to a local directory containing the supplementary workbooks. Keep these workbooks outside the repository. No GPU or slide images are needed.
 
@@ -49,7 +49,27 @@ python scripts/plot_survival.py
 
 The baseline sensitivity analysis uses the TCGA median among the 442 scored patients. The optional `--maxstat` step estimates one maximally selected log-rank cutpoint per cell type using only TCGA patients with follow-up (407 patients, 205 deaths, minimum group proportion 0.20). Use `--rscript` to specify an Rscript executable. Each TCGA threshold is saved in `tcga_thresholds.json` before loading HANCOCK. A score strictly above the saved value defines the high group. Ties stay in the low group. Evaluation uses the saved values directly without estimating external quantiles or choosing among thresholds using external outcomes.
 
-The secondary outputs are in `results/survival/sensitivity/`. The plotting command uses both analyses to draw `results/survival/Figure_S7.pdf`. Panel a shows continuous adjusted associations. Panel b shows secondary HANCOCK comparisons with the two TCGA thresholds. Panel c shows paired changes in C. Keep the primary and secondary results in separate directories.
+The secondary outputs are in `results/survival/sensitivity/`. The plotting command uses only these estimates for `results/survival/Figure_S7.pdf`. Panel a uses the fixed TCGA median. Panel b uses the fixed TCGA maxstat threshold. Both panels show the high and low group sizes and the adjusted hazard ratios in HANCOCK.
+
+## Redrawing the main and supplementary figures
+
+Use the two supplementary workbooks to produce three vector PDFs under `results/figure4/`.
+
+```bash
+python scripts/plot_figure4.py \
+    --file4 "$SUPP/Additional_file_4_Source_Data.xlsx" \
+    --file5 "$SUPP/Additional_file_5_Survival_results.xlsx"
+```
+
+For a single figure, add `--figure 4`, `--figure S4` or `--figure S7`. Add `--png` for a 360 dpi preview. To use a fresh survival run, replace `--file5` and its path with `--results results/survival`. Figure 4 can be generated from a primary run alone.
+
+| Output | Plotted estimates |
+| --- | --- |
+| Figure 4a-c | `Fig4a_ROC`, `Fig4b_AUC` and `Fig4c` in Additional file 4. The script checks the ROC coordinates against the cached curves before using their AUC intervals. The HANCOCK endpoint is p16 status. |
+| Figure 4d | Continuous clinical models in `Cox`, in Table 2 order. Each HR is per TCGA SD. |
+| Figure 4e | `C_index_CIs` in HANCOCK. Each row compares the model with one additional continuous score to the same clinical model. Whiskers show paired 95% intervals for the difference in C. |
+| Supplementary Figure 4 | `SFig4a_unadjusted`, `SFig4b_CPTAC_null`, `SFig4c-d_KM`, `SFig4e-j_KM` and `SFig4k_adjusted` in Additional file 4. The script reconstructs Kaplan-Meier estimates from the event and censor counts and checks the risk sets, probabilities and nominal log-rank P values. |
+| Supplementary Figure 7 | `Median_scale`, `Cox` (median), `Maxstat_thresholds` and `Maxstat_external` in Additional file 5. |
 
 ## Verification
 
@@ -66,6 +86,6 @@ To aid clinical interpretation, the original analysis explored whether a shared 
 
 The [original implementation](https://github.com/zonechen1994/HNSCC-CellType-Expression-HE/blob/28b45cec029d892033b648c1e05af68628cfbba0/scripts/prognosis_pred_abundance.py) considered the 20th through 80th percentiles in five-point increments. It retained candidates with the same direction of association and nominal log-rank P < 0.05 in both cohorts, then minimized the larger P value. This gave the 80th percentile for T cells, the 55th for B cells and the 35th for fibroblasts. For the other five scores no candidate met those criteria and each cohort’s median was used.
 
-Figure 4d–j, the grouped TCGA and HANCOCK panels in Supplementary Figure 4 and the smoking analysis in Supplementary Table 1 retain these exploratory groups. The P values are descriptive. Both cohorts contributed survival outcomes to selection, so the original HANCOCK comparisons cannot establish independent replication. A new cohort would be needed for independent confirmation of the revised cutoffs.
+Supplementary Figure 4a and 4c-k and the smoking analysis in Supplementary Table 1 use these exploratory groups. Panel 4b of the supplement uses continuous RNA-derived cell fractions in CPTAC. The P values are descriptive. Both cohorts contributed survival outcomes to selection, so the original HANCOCK comparisons cannot establish independent replication. A new cohort would be needed for independent confirmation of the revised cutoffs.
 
 The original figure scripts read `figures/paper/cache/prognosis_pred.json`. The revised estimation scripts neither read nor overwrite this cache. The earlier grouped analysis and the revised continuous analysis are distinct, and their hazard ratios have different interpretations.
