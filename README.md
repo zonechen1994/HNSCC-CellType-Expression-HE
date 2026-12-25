@@ -5,7 +5,7 @@
 | Analysis | Entry point | Details |
 | --- | --- | --- |
 | External RNA and gene overlap | [fig_ci_compute.py](figures/paper/fig_ci_compute.py) | [TCGA selection, whole-panel results and Figure 2](docs/figure2.md) |
-| Bulk protein and pseudobulk controls | [protein_ext_compute.py](figures/paper/protein_ext_compute.py) | [Image-only and RNA-assisted runs](docs/figure2.md#protein-measurements-and-weights) |
+| Bulk protein and pseudobulk controls | [protein_ext_compute.py](figures/paper/protein_ext_compute.py) | [Weights from H&E scores or RNA-derived cell type fractions](docs/figure2.md#protein-measurements-and-weights) |
 | Calibration, ridge and direct CTransPath baselines | [Clinical comparisons](scripts/clinical_baselines.py) | [Additional files 7 and 8](docs/baselines.md) |
 | Continuous survival associations and discrimination | [prognosis_pred_abundance.py](scripts/prognosis_pred_abundance.py) | [Figure 4, Table 2 and Supplementary Figures 4 and 7](docs/survival.md) |
 

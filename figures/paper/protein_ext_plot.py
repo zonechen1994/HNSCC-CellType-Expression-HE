@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original descriptive CPTAC subgroups and RNA-assisted pseudobulk only.
+"""Original CPTAC subgroups and pseudobulk weighted by RNA-derived cell type fractions.
 
 For the revised analysis use protein_ext_compute.py and scripts/plot_figure2.py.
 """
@@ -98,7 +98,7 @@ def _err(vals,genesets):
 em=_err(mv,MALGENES); ep=_err(pv,PBGENES)
 EKW=dict(capsize=2.5,error_kw=dict(lw=0.8,ecolor="0.25"))
 b1=axb.bar(x-w/2,mv,w,color=PAL["cptac"],edgecolor="white",lw=0.5,label="Malignant prediction",yerr=em,**EKW)
-b2=axb.bar(x+w/2,pv,w,color=PAL["prot"],edgecolor="white",lw=0.5,label="RNA-assisted pseudobulk",yerr=ep,**EKW)
+b2=axb.bar(x+w/2,pv,w,color=PAL["prot"],edgecolor="white",lw=0.5,label="Pseudobulk (RNA weights)",yerr=ep,**EKW)
 mtop=[v+(em[1][i] if em is not None else 0) for i,v in enumerate(mv)]
 ptop=[v+(ep[1][i] if ep is not None else 0) for i,v in enumerate(pv)]
 for xi,v,tp in zip(x-w/2,mv,mtop): axb.text(xi,tp+0.008,f"{v:.2f}",ha="center",fontsize=6.6,fontweight="bold")
@@ -143,7 +143,7 @@ _rlo=np.tanh(_z-1.96*_se); _rhi=np.tanh(_z+1.96*_se)
 rbox(axd,0.03,0.96,f"r = {rr:.3f}\n95% CI {_rlo:.3f}–{_rhi:.3f}\n{_pf(_rcp)}",fc="#fff5ec",ec=PAL["risk"])
 axd.axhline(0,color="#ccc",lw=0.6); axd.axvline(0.4,color="#777",lw=0.8,ls=":")
 axd.set_xlabel("Measured mRNA-protein PCC\nline: OLS fit, band: 95% CI of the fit")
-axd.set_ylabel("Predicted (whole-tumor)\nvs protein PCC")
+axd.set_ylabel("Pseudobulk (RNA-derived weights)\nvs protein PCC")
 axd.set_title("Prediction does best where mRNA and protein agree",fontsize=8.2)
 axd.legend(loc="lower right",frameon=False,fontsize=6.3,markerscale=1.6)
 axd.set_xlim(-0.55,1.0); axd.set_ylim(-0.45,0.85)

@@ -15,6 +15,7 @@ from gene_overlap_analysis import overlap
 from protein_ext_compute import image_weights, pseudobulk
 from validation_inputs import prepare_panels, rank_genes
 from validation_stats import correlations, panel_median, patient_weights
+from weight_labels import HE_WEIGHTS, RNA_WEIGHTS, normalize_profiles
 
 
 class PanelTests(unittest.TestCase):
@@ -90,6 +91,42 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             correlations(a, b.iloc[::-1], counts)
 
+    def test_legacy_weight_labels_preserve_values_and_contrast_direction(self):
+        key = "Profile or contrast"
+        old = pd.DataFrame(
+            {
+                key: [
+                    "Image only",
+                    "RNA assisted",
+                    "Image only minus RNA assisted",
+                    "Image only minus fixed weights",
+                    "Image only minus composition only",
+                    "Fixed TCGA weights",
+                    "Composition only",
+                    "Malignant",
+                ],
+                "Estimate": [0.21, 0.32, -0.11, 0.06, 0.12, 0.15, 0.09, 0.18],
+            }
+        )
+        expected = old.copy()
+        expected[key] = [
+            "H&E-derived weights",
+            "RNA-derived weights",
+            "H&E-derived weights minus RNA-derived weights",
+            "H&E-derived weights minus fixed weights",
+            "H&E-derived weights minus composition only",
+            "Fixed TCGA weights",
+            "Composition only",
+            "Malignant",
+        ]
+        original = old.copy()
+        pd.testing.assert_frame_equal(normalize_profiles(old), expected, check_exact=True)
+        pd.testing.assert_frame_equal(normalize_profiles(expected), expected, check_exact=True)
+        pd.testing.assert_frame_equal(old, original, check_exact=True)
+        self.assertEqual(
+            normalize_profiles(old.rename(columns={key: "gene"})).gene[0], "Image only"
+        )
+
     def test_normalize_for_mixing_only(self):
         x = pd.DataFrame([[-0.2, 0.3], [2.0, 1.0]])
         original = x.copy()
@@ -108,13 +145,13 @@ class ValidationTests(unittest.TestCase):
         args = profiles, ["g", "h"], image, fixed
         single = pseudobulk(*args)
         paired = pseudobulk(*args, assisted=1 - image)
-        self.assertNotIn("RNA assisted", single)
+        self.assertNotIn(RNA_WEIGHTS, single)
         for name, frame in single.items():
             pd.testing.assert_frame_equal(frame, paired[name])
-        np.testing.assert_allclose(np.expm1(single["Image only"]), [[2, 1], [6, 0.5]])
+        np.testing.assert_allclose(np.expm1(single[HE_WEIGHTS]), [[2, 1], [6, 0.5]])
         np.testing.assert_allclose(np.expm1(single["Composition only"].g), [3, 5])
         np.testing.assert_allclose(np.expm1(single["Fixed TCGA weights"].g), [3, 5])
-        np.testing.assert_allclose(np.expm1(paired["RNA assisted"].g), [6, 6])
+        np.testing.assert_allclose(np.expm1(paired[RNA_WEIGHTS].g), [6, 6])
 
 
 if __name__ == "__main__":

@@ -41,16 +41,20 @@ python figures/paper/protein_ext_compute.py --stage evaluate
 
 If the CPTAC data package is unavailable, append `--proteomics /path/to/umich.tsv` to either command. The tab-separated table should have unique patient IDs in the first column and one column per gene, retaining the first occurrence in the source. The measurements must already be on the scale returned by `Hnscc(no_internet=True).get_proteomics("umich")`.
 
-The image-only command never opens CPTAC RNA files. It writes to `image_only/` below the output directory. Both runs use the same H&E predictions and the same protein-matched patients. Each expression profile is transformed with `expm1`, weighted on the linear scale, summed across cell types and transformed with `log1p`. A missing lineage target contributes zero to that sum.
+Figure 2d compares two ways of combining the same eight H&E-predicted expression profiles in the same 110 patients. The first uses abundance scores predicted from H&E. The second uses cell type fractions estimated by deconvolving CPTAC bulk RNA. Only the source of the weights changes. Each expression profile is transformed with `expm1`, weighted on the linear scale, summed across cell types and transformed with `log1p`. A missing lineage target contributes zero to that sum.
+
+The `--image-only` command runs without opening any CPTAC RNA files and writes to `image_only/` below the output directory. The default command also calculates the result with RNA-derived weights and the paired difference (H&E minus RNA).
 
 | Profile | Inputs for the mixture | Genes | Median PCC |
 | --- | --- | ---: | ---: |
-| Image only | Clip negative H&E scores to zero and normalize within patient | 9,766 | 0.138 |
-| RNA assisted | CPTAC bulk RNA deconvolution fractions | 9,766 | 0.174 |
+| H&E-derived weights | Set negative predicted abundance scores to zero and normalize the eight scores to sum to one per patient | 9,766 | 0.138 |
+| RNA-derived weights | Cell type fractions from deconvolution of CPTAC bulk RNA | 9,766 | 0.174 |
 | Fixed TCGA weights | Mean fractions from all 442 TCGA held-out labels | 9,766 | 0.114 |
-| Composition only | Patient-specific image weights and cohort-mean linear profiles | 9,766 | 0.061 |
+| Composition only | Patient-specific H&E-derived weights and cohort-mean linear profiles | 9,766 | 0.061 |
 | Malignant, all evaluable | Predicted malignant profile | 9,764 | 0.111 |
 | Malignant, TCGA-selected | Same profile restricted to measurable panel members | 569 | 0.314 |
+
+The plotter and verifier accept both the current and earlier labels in Additional files 4 and 6 and in saved protein results. They map the older names in memory before matching profiles and paired differences. The per-gene columns `image_weight` and `RNA_theta` still contain correlations for the respective weighting methods.
 
 Clipping is restricted to mixture construction. Raw scores enter calibration and survival analyses. Agreement with bulk protein is a tissue-level comparison and cannot establish cellular origin.
 

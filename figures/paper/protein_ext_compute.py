@@ -1,8 +1,9 @@
 """Figure 2c,d. Compare frozen H&E predictions with CPTAC bulk TMT measurements.
 
-Use --image-only to run without any CPTAC RNA inputs. The default also reports
-RNA-assisted weights as a comparator. --descriptive separately reproduces the
-original CPTAC-selected subgroups. See docs/figure2.md.
+Use --image-only to run without any CPTAC RNA inputs. By default we also
+weight the same H&E-predicted expression profiles by cell type fractions
+estimated from CPTAC bulk RNA. Use --descriptive for the original CPTAC-selected
+subgroups. See docs/figure2.md.
 """
 
 import argparse
@@ -25,6 +26,13 @@ from validation_inputs import (
     read_matrix,
 )
 from validation_stats import correlations, estimate, panel_median, patient_weights
+from weight_labels import (
+    HE_MINUS_COMPOSITION,
+    HE_MINUS_FIXED,
+    HE_MINUS_RNA,
+    HE_WEIGHTS,
+    RNA_WEIGHTS,
+)
 
 COLUMNS = [
     "Profile or contrast",
@@ -73,14 +81,17 @@ def tcga_mean(train, cells):
 
 
 def pseudobulk(profiles, columns, image, fixed, assisted=None):
-    """Mix log1p CPM profiles on the linear scale. Missing lineage targets contribute zero."""
-    tasks = ["Image only", "Fixed TCGA weights", "Composition only"]
+    """Mix log1p CPM profiles on the linear scale. Missing lineage targets contribute zero.
+
+    The optional assisted argument contains cell type fractions from bulk RNA.
+    """
+    tasks = [HE_WEIGHTS, "Fixed TCGA weights", "Composition only"]
     if assisted is not None:
         if not (assisted.index.equals(image.index) and assisted.columns.equals(image.columns)):
             raise ValueError("Misaligned RNA and H&E weights")
         if (assisted < 0).any().any() or not np.allclose(assisted.sum(1), 1):
             raise ValueError("Invalid RNA fractions")
-        tasks.append("RNA assisted")
+        tasks.append(RNA_WEIGHTS)
     mix = {k: pd.DataFrame(0.0, index=image.index, columns=columns) for k in tasks}
     for cell in image:
         pred = profiles[cell]
@@ -88,12 +99,12 @@ def pseudobulk(profiles, columns, image, fixed, assisted=None):
             raise ValueError("Misaligned patient predictions")
         shared = pred.columns.intersection(columns)
         linear = np.expm1(pred[shared])
-        mix["Image only"].loc[:, shared] += linear.mul(image[cell], axis=0)
+        mix[HE_WEIGHTS].loc[:, shared] += linear.mul(image[cell], axis=0)
         mix["Fixed TCGA weights"].loc[:, shared] += linear * fixed[cell]
         # Composition-only control fixes each profile at the CPTAC mean for that cell type.
         mix["Composition only"].loc[:, shared] += np.outer(image[cell], linear.mean(axis=0))
         if assisted is not None:
-            mix["RNA assisted"].loc[:, shared] += linear.mul(assisted[cell], axis=0)
+            mix[RNA_WEIGHTS].loc[:, shared] += linear.mul(assisted[cell], axis=0)
     return {name: np.log1p(frame) for name, frame in mix.items()}
 
 
@@ -111,24 +122,24 @@ def evaluate(args, genes, panels):
     protein = measured.loc[:, (measured.count() >= 30) & (measured.std() > 1e-9)]
     image = image_weights(scores.loc[patients])
     fixed = tcga_mean(train, cells)
-    assisted = None
+    rna_fractions = None
     if not args.image_only:
-        assisted = read_matrix(directory / "theta.csv", patients)[cells]
+        rna_fractions = read_matrix(directory / "theta.csv", patients)[cells]
     profiles = {
         cell: predict(train, features, cell, cols).loc[patients] for cell, cols in genes.items()
     }
     shared = sorted(set(protein.columns).intersection(set().union(*genes.values())))
-    mixes = pseudobulk(profiles, shared, image, fixed, assisted)
+    mixes = pseudobulk(profiles, shared, image, fixed, rna_fractions)
     weights = patient_weights(len(patients))
     out = args.out / "image_only" if args.image_only else args.out
     out.mkdir(parents=True, exist_ok=True)
     rows, summaries, results = [], {}, {}
     per_gene = pd.DataFrame({"gene": shared, "n": protein[shared].count().values})
     names = {
-        "Image only": "image_weight",
+        HE_WEIGHTS: "image_weight",
         "Fixed TCGA weights": "fixed_tcga",
         "Composition only": "composition_only",
-        "RNA assisted": "RNA_theta",
+        RNA_WEIGHTS: "RNA_theta",
     }
 
     def add(name, panel, n, values, kind="Median PCC", selection="Fixed"):
@@ -155,20 +166,20 @@ def evaluate(args, genes, panels):
             if not g.equals(pd.Index(shared)):
                 raise ValueError("Pseudobulk contrasts require the same genes")
             per_gene[names[name]] = r[0]
-        if args.descriptive and name in ("Malignant", "RNA assisted"):
+        if args.descriptive and name in ("Malignant", RNA_WEIGHTS):
             results[name] = (g, r)
 
-    for other, label in [
-        ("RNA assisted", "RNA assisted"),
-        ("Fixed TCGA weights", "fixed weights"),
-        ("Composition only", "composition only"),
+    for other, contrast in [
+        (RNA_WEIGHTS, HE_MINUS_RNA),
+        ("Fixed TCGA weights", HE_MINUS_FIXED),
+        ("Composition only", HE_MINUS_COMPOSITION),
     ]:
         if other in summaries:
             add(
-                "Image only minus " + label,
+                contrast,
                 "All",
                 len(shared),
-                summaries["Image only"] - summaries[other],
+                summaries[HE_WEIGHTS] - summaries[other],
                 "Paired difference",
             )
     pd.DataFrame(rows, columns=COLUMNS).to_csv(out / "Protein_CIs.csv", index=False)

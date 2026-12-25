@@ -10,6 +10,11 @@ from matplotlib.patches import Patch
 from matplotlib_venn import venn2, venn2_circles
 from scipy import stats
 
+if __package__:
+    from .weight_labels import HE_WEIGHTS, RNA_WEIGHTS, normalize_profiles
+else:
+    from weight_labels import HE_WEIGHTS, RNA_WEIGHTS, normalize_profiles
+
 BLUE, GREY, PINK = "#356da1", "#707b8c", "#c35f7c"
 CELLS = [
     "Malignant",
@@ -45,6 +50,9 @@ def inputs(workbook, results):
         tables["b"] = pd.read_csv(results / "RNA_CIs.csv")
         tables["c"] = tables["d"] = pd.read_csv(results / "Protein_CIs.csv")
         tables["e"] = pd.read_csv(results / "Fig2e_overlap.csv")
+    tables["d"] = normalize_profiles(tables["d"])
+    if tables["d"].duplicated(["Profile or contrast", "Panel"]).any():
+        raise ValueError("Duplicate protein profile and panel after weight label normalization")
     return tables
 
 
@@ -173,8 +181,8 @@ def draw(tables, output):
             3,
             "d",
             "Pseudobulk vs bulk protein",
-            ["Image only", "RNA assisted"],
-            [("Image only", "All"), ("RNA assisted", "All")],
+            ["H&E-predicted scores", "RNA-derived fractions"],
+            [(HE_WEIGHTS, "All"), (RNA_WEIGHTS, "All")],
             ["#217772", "#aa4c29"],
             0.25,
         ),
@@ -183,6 +191,8 @@ def draw(tables, output):
         frame = tables[letter].set_index(["Profile or contrast", "Panel"]).loc[keys]
         bars(ax, [0, 1], frame[["Estimate", "95% CI low", "95% CI high"]], 0.36, colors)
         ax.set_xticks([0, 1], labels)
+        if letter == "d":
+            ax.set_xlabel("Source of weights")
         ax.set(xlim=(-0.7, 1.7), ylim=(0, limit), title=title)
     for j, cell in enumerate(["Fibroblast", "Malignant", "Macrophage"]):
         ax = panel(2, 2 * j, 2, "e" if not j else None)

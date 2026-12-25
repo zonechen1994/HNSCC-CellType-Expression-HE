@@ -1,9 +1,13 @@
 """Compare newly computed Figure 2 results with Additional files 4 and 6."""
 
 import argparse
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from weight_labels import HE_MINUS_RNA, HE_WEIGHTS, RNA_WEIGHTS, normalize_profiles
 
 
 def compare(observed, expected, keys, label, tol=1e-6):
@@ -25,10 +29,14 @@ def main():
     args = parser.parse_args()
 
     def raw(name, folder=args.results):
-        return pd.read_csv(folder / (name + ".csv"), float_precision="round_trip")
+        frame = pd.read_csv(folder / (name + ".csv"), float_precision="round_trip")
+        return normalize_profiles(frame)
 
     workbook = pd.ExcelFile(args.file6)
-    read = workbook.parse
+
+    def read(name):
+        return normalize_profiles(workbook.parse(name))
+
     tables = {
         "TCGA_locks": ["cell", "rank"],
         "Malignant_protein_per_gene": ["Name"],
@@ -69,10 +77,15 @@ def main():
         protein = raw("Protein_CIs")
         for panel, names in [
             ("Fig2c_protein", ["Malignant"]),
-            ("Fig2d_pseudobulk", ["Image only", "RNA assisted", "Image only minus RNA assisted"]),
+            ("Fig2d_pseudobulk", [HE_WEIGHTS, RNA_WEIGHTS, HE_MINUS_RNA]),
         ]:
             k = "Profile or contrast"
-            compare(protein[protein[k].isin(names)], book4.parse(panel), [k, "Panel"], panel)
+            compare(
+                protein[protein[k].isin(names)],
+                normalize_profiles(book4.parse(panel)),
+                [k, "Panel"],
+                panel,
+            )
         converted = overlap.rename(
             columns=dict(
                 zip(
@@ -98,7 +111,7 @@ def main():
             a = raw(name)
             b = raw(name, args.results / "image_only")
             if name == "Protein_CIs":
-                a = a.loc[~a["Profile or contrast"].str.contains("RNA assisted")].reset_index(
+                a = a.loc[~a["Profile or contrast"].isin([RNA_WEIGHTS, HE_MINUS_RNA])].reset_index(
                     drop=True
                 )
             pd.testing.assert_frame_equal(a[b.columns], b, check_exact=True)
