@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import prognosis_pred_abundance as primary
 import prognosis_supplementary as secondary
+import smoking_sensitivity as smoking
 from make_table2_uni_multi import table2
 from survival_inputs import CELLS, COMMON, patient_ids, scores
 from survival_models import associations
@@ -103,13 +104,89 @@ class SurvivalTests(unittest.TestCase):
     def test_unavailable_cutpoints_are_never_estimated_externally(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            lock = {"version": 1, "source": "TCGA", "median": dict.fromkeys(CELLS, 0.0)}
+            lock = {"version": 2, "source": "TCGA", "maxstat": dict.fromkeys(CELLS, 0.0)}
             (folder / secondary.LOCK).write_text(json.dumps(lock))
             with (
                 patch.object(secondary, "hancock", side_effect=AssertionError("external read")),
-                self.assertRaisesRegex(ValueError, "development"),
+                self.assertRaisesRegex(ValueError, "published TCGA"),
             ):
-                secondary.evaluate(folder, folder, require_maxstat=True)
+                secondary.evaluate(folder, folder)
+
+    def test_cutoff_membership_does_not_use_external_outcomes(self):
+        d = cohort()
+        for c, cut in secondary.TCGA_CUTOFFS.items():
+            d.loc[:1, c] = [cut, np.nextafter(cut, np.inf)]
+        groups = secondary.high_group(d, secondary.TCGA_CUTOFFS)
+        self.assertTrue(groups.iloc[0].eq(0).all() and groups.iloc[1].eq(1).all())
+        pd.testing.assert_frame_equal(
+            groups, secondary.high_group(d.assign(time_days=1, event=0), secondary.TCGA_CUTOFFS)
+        )
+        with self.assertRaises(ValueError):
+            secondary.high_group(d, dict(list(secondary.TCGA_CUTOFFS.items())[1:]))
+
+    def test_external_groups_use_published_values_without_tcga_or_r(self):
+        d = cohort()
+        d.loc[:9, "age"] = np.nan
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with (
+                patch.object(secondary, "hancock", return_value=d),
+                patch.object(secondary, "tcga_cutpoints", side_effect=AssertionError("refit")),
+                patch.object(secondary, "tcga", side_effect=AssertionError("read TCGA")),
+            ):
+                secondary.evaluate(folder, folder)
+            ext = pd.read_csv(folder / "Maxstat_external.csv")
+            km = pd.read_csv(folder / "S7_KM.csv")
+            self.assertEqual(len(ext), 16)
+            self.assertTrue(ext.loc[ext.model == "clinical", "logrank_P_nominal"].isna().all())
+            for cell, cut in secondary.TCGA_CUTOFFS.items():
+                rows = ext.loc[ext.cell == cell].set_index("model")
+                for spec, sub in [("clinical", d.dropna(subset=COMMON)), ("unadjusted", d)]:
+                    self.assertEqual(rows.loc[spec, "high"], (sub[cell] > cut).sum())
+                    self.assertEqual(rows.loc[spec, "n"], len(sub))
+                self.assertEqual(km.loc[km.cell == cell, "Events"].sum(), d.event.sum())
+                self.assertTrue(0 <= rows.loc["unadjusted", "logrank_P_nominal"] <= 1)
+
+    def test_smoking_history_and_complete_cases(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tc, ha = Path(folder) / "tc.csv", Path(folder) / "ha.json"
+            pd.DataFrame(
+                {
+                    "case": ["a", "b", "c", "d", "e"],
+                    "smoke": [
+                        "Lifelong Non-Smoker",
+                        "Current Smoker",
+                        "Current Reformed Smoker for > 15 yrs",
+                        "Not Reported",
+                        "Unknown",
+                    ],
+                }
+            ).to_csv(tc, index=False)
+            ha.write_text(
+                json.dumps(
+                    [
+                        {"patient_id": i, "smoking_status": s}
+                        for i, s in enumerate(["former", "smoker", "non-smoker", None])
+                    ]
+                )
+            )
+            hx = smoking.histories(tc, ha)
+            np.testing.assert_equal(hx["TCGA"].to_numpy(), [0, 1, 1, np.nan, np.nan])
+            np.testing.assert_equal(hx["HANCOCK"].to_numpy(), [1, 1, 0, np.nan])
+            self.assertEqual(hx["HANCOCK"].index[1], "001")
+        d = cohort()
+        history = pd.Series(np.random.default_rng(42).integers(0, 2, len(d)), dtype=float)
+        history.iloc[:10] = np.nan
+        result = smoking.estimates(d, history, "HANCOCK", primary.scale_from_oof(d))
+        self.assertEqual(len(result), 24)
+        for label, block in result.groupby("adjustment"):
+            np.testing.assert_allclose(block.q_8, false_discovery_control(block.P))
+            mask = pd.Series(True, index=d.index)
+            if "smoking" in label:
+                mask &= history.notna()
+            if "viral" in label:
+                mask &= d.hpv.notna()
+            self.assertTrue(block.n.eq(mask.sum()).all())
 
     def test_stage_isolation(self):
         # Simulate a cohort where some out-of-fold patients have no survival record.

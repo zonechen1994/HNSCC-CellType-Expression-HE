@@ -6,7 +6,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from plot_survival import draw_fixed, fixed_results, thresholds
+from plot_survival import SHEETS, draw_fixed, fixed_results, thresholds
 from sklearn.metrics import auc
 from survival_graphics import (
     COHORTS,
@@ -43,7 +43,7 @@ CELL_COLORS = {
 def plot_hpv(fig, source):
     heading(fig, 24, 54, "a", "HPV classification", size=10)
     heading(fig, 206, 54, "b", "p16 classification by cell type", size=10)
-    heading(fig, 409, 54, "c", "Abundance by p16 status", size=10)
+    heading(fig, 409, 54, "c", "Abundance scores by p16 status", size=10)
     roc = source.parse("Fig4a_ROC")
     a = axes(fig, 60, 76, 124, 116)
     a.plot([0, 1], [0, 1], color="#929ba4", lw=0.75, ls="--")
@@ -129,7 +129,10 @@ def continuous_results(cox, ci):
     if not (values["HANCOCK"].n.to_numpy() == change.Patients.to_numpy()).all():
         raise ValueError("Check complete cases for the HANCOCK analyses")
     np.testing.assert_allclose(
-        change["Augmented C"] - change["Clinical C"], change["Change in C"], atol=1e-12, rtol=0
+        change["Augmented C-index"] - change["Clinical C-index"],
+        change["Change in C-index"],
+        atol=1e-12,
+        rtol=0,
     )
     return values, change
 
@@ -151,7 +154,7 @@ def plot_primary(fig, cox, ci):
     )
     base, lo, hi = (
         change[c].unique().item()
-        for c in ["Clinical C", "Clinical 95% CI low", "Clinical 95% CI high"]
+        for c in ["Clinical C-index", "Clinical 95% CI low", "Clinical 95% CI high"]
     )
     label(
         fig,
@@ -181,7 +184,7 @@ def plot_primary(fig, cox, ci):
     )
     intervals(
         ax,
-        change["Change in C"],
+        change["Change in C-index"],
         change["Change 95% CI low"],
         change["Change 95% CI high"],
         HANCOCK,
@@ -194,11 +197,11 @@ def plot_primary(fig, cox, ci):
             fig,
             384,
             y,
-            f"{r['Augmented C']:.3f} ({r['Augmented 95% CI low']:.3f}-{r['Augmented 95% CI high']:.3f})",
+            f"{r['Augmented C-index']:.3f} ({r['Augmented 95% CI low']:.3f}-{r['Augmented 95% CI high']:.3f})",
             8.9,
             center=True,
         )
-        delta = f"{r['Change in C']:.4f} ({r['Change 95% CI low']:.4f} to {r['Change 95% CI high']:.4f})"
+        delta = f"{r['Change in C-index']:.4f} ({r['Change 95% CI low']:.4f} to {r['Change 95% CI high']:.4f})"
         label(fig, 508, y, delta.replace("-", "−"), 8.9, center=True)
 
 
@@ -249,17 +252,16 @@ def main():
             with pd.ExcelFile(args.file4) as source:
                 draw(source, cox, ci, args.out / "Figure_4.pdf", args.png)
         if "S4" in figures:
-            from plot_supplementary4 import exploratory
+            from plot_supplementary4 import unadjusted
 
             with pd.ExcelFile(args.file4) as source:
-                exploratory(source, args.out / "Figure_S4.pdf", args.png)
+                unadjusted(source, args.out / "Figure_S4.pdf", args.png)
         if "S7" in figures:
             if args.results:
                 panels = fixed_results(args.results)
             else:
                 with pd.ExcelFile(args.file5) as study:
-                    sheets = ["Cox", "Median_scale", "Maxstat_external", "Maxstat_thresholds"]
-                    panels = thresholds(*(study.parse(k) for k in sheets))
+                    panels = thresholds(*(study.parse(k) for k in SHEETS))
             draw_fixed(panels, args.out / "Figure_S7.pdf", args.png)
 
 

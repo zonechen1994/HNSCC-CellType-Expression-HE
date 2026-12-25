@@ -291,98 +291,12 @@ def fig3():
                  fontsize=10.5,y=0.98)
     save(fig,"Fig3_abundance")
 
-# ==================== FIGURE 4 — merged HPV axis (subtyping + immune survival) ====
+# The current Figure 4 uses the survival workbooks.
 def fig4():
-    roc=np.load(f"{CACHE}/hpv_roc.npz"); pca=L("hpv_percell_auc")
-    km=L("km_hancock"); byhpv=L("abundance_by_hpv"); MV=L("multivariable"); surv=L("survival_cox")
-    fig=plt.figure(figsize=(9.6,7.2))
-    gs=gridspec.GridSpec(2,3,figure=fig,hspace=0.5,wspace=0.42)
-    # (a) ROC internal + external
-    axa=fig.add_subplot(gs[0,0])
-    axa.plot(roc["fpr_i"],roc["tpr_i"],color=PAL["tcga"],lw=1.6,
-             label=f"TCGA internal\nAUC={float(roc['int_auc']):.2f} ({float(roc['int_lo']):.2f}-{float(roc['int_hi']):.2f})")
-    axa.plot(roc["fpr_e"],roc["tpr_e"],color=PAL["hancock"],lw=1.6,
-             label=f"HANCOCK external\nAUC={float(roc['ext_auc']):.2f} ({float(roc['ext_lo']):.2f}-{float(roc['ext_hi']):.2f})")
-    axa.plot([0,1],[0,1],color="grey",ls="--",lw=0.8)
-    axa.set_xlabel("1 - specificity"); axa.set_ylabel("Sensitivity")
-    axa.set_title("HPV classification from\npredicted expression"); axa.legend(loc="lower right",frameon=False,fontsize=6.5)
-    panel_tag(axa,"a")
-    # (b) per-cell external HPV AUC
-    axb=fig.add_subplot(gs[0,1])
-    ext=pca["external"]; ob=sorted(ext,key=lambda c:-ext[c]); x=np.arange(len(ob))
-    _hci=LQ("hpv_percell_ci"); _hv=[ext[c] for c in ob]
-    if _hci:
-        _hlo=[_hci[c]["ci_lo"] if c in _hci else _hv[i] for i,c in enumerate(ob)]
-        _hhi=[_hci[c]["ci_hi"] if c in _hci else _hv[i] for i,c in enumerate(ob)]
-        axb.bar(x,_hv,color=PAL["hpv"],width=0.7,yerr=err_from_ci(_hv,_hlo,_hhi),
-                capsize=CAPSIZE,error_kw=ERRKW)
-        axb.set_xlabel("error bars: 95% CI, patient bootstrap, 2000 resamples",fontsize=6.3)
-    else:
-        axb.bar(x,_hv,color=PAL["hpv"],width=0.7)
-    _btitle="HPV signal is ecosystem-wide\n(every compartment decodes it)"
-    axb.axhline(0.5,color="grey",ls="--",lw=0.8); axb.set_ylim(0,1)
-    axb.set_xticks(x); axb.set_xticklabels(ob,rotation=40,ha="right")
-    axb.set_ylabel("External HPV AUC (HANCOCK)")
-    axb.set_title(_btitle)
-    panel_tag(axb,"b")
-    # (c) predicted immune abundance by HPV status
-    axc=fig.add_subplot(gs[0,2])
-    cells=["T cell","Dendritic"]; positions=[]; data=[]; cols=[]
-    for i,ct in enumerate(cells):
-        data.append(byhpv[ct]["neg"]); positions.append(i*3+0.6); cols.append(PAL["cptac"])
-        data.append(byhpv[ct]["pos"]); positions.append(i*3+1.4); cols.append(PAL["tcga"])
-    bp=axc.boxplot(data,positions=positions,widths=0.65,patch_artist=True,showfliers=False)
-    for patch,c in zip(bp["boxes"],cols): patch.set_facecolor(c); patch.set_alpha(0.75)
-    for med in bp["medians"]: med.set_color("black")
-    axc.set_xticks([0.6,1.4,3.6,4.4]); axc.set_xticklabels(["HPV−","HPV+","HPV−","HPV+"],fontsize=6.5)
-    ylo,yhi=axc.get_ylim(); axc.set_ylim(ylo,yhi*1.18)
-    for i,ct in enumerate(cells):
-        axc.text(i*3+1.0,ylo+(yhi-ylo)*0.02,f"p={byhpv[ct]['p']:.0e}",ha="center",fontsize=6.2,color="#444")
-        axc.text(i*3+1.0,-0.16,ct,transform=axc.get_xaxis_transform(),ha="center",fontsize=7,fontweight="bold")
-    axc.set_ylabel("Predicted abundance")
-    axc.set_title("HPV+ tumors are lymphoid/DC-rich",pad=8)
-    panel_tag(axc,"c")
-    # (d),(e) KM curves
-    from lifelines import KaplanMeierFitter
-    for idx,(ct,tag) in enumerate([("Macrophage","d"),("T cell","e")]):
-        axk=fig.add_subplot(gs[1,idx])
-        g=km[ct]; T=np.array(g["time"]); E=np.array(g["event"]); hi=np.array(g["hi"])
-        kmf=KaplanMeierFitter()
-        for m,lab,col in [(hi,f"{ct} high",PAL["prot"]),(~hi,f"{ct} low",PAL["risk"])]:
-            kmf.fit(T[m],E[m],label=lab)
-            kmf.plot_survival_function(ax=axk,color=col,ci_show=True,ci_alpha=BAND_ALPHA,lw=1.5)
-        hr=surv["hancock_os"]["hr"][ct]
-        pstr="<0.001" if g['logrank_p']<0.001 else f"{g['logrank_p']:.3f}"
-        axk.set_xlabel("Months\n(shaded bands: 95% CI)",fontsize=7.5)
-        if idx==0: axk.set_ylabel("Overall survival")
-        axk.set_title(f"HANCOCK {ct} → OS\nHR={hr[0]:.2f} ({hr[1]:.2f}-{hr[2]:.2f}), logrank p={pstr}",fontsize=7.3)
-        axk.legend(loc="lower left",frameon=False,fontsize=6.8); axk.set_ylim(0,1.02)
-        panel_tag(axk,tag)
-    # (f) multivariable nested Cox forest — the HPV-driven punchline
-    axf=fig.add_subplot(gs[1,2])
-    mcol={0:PAL["tcga"],1:PAL["grey"],2:PAL["hpv"]}; mmark={0:"o",1:"s",2:"D"}
-    mlab={0:"univariate",1:"+clinical",2:"+HPV"}; off={0:0.24,1:0.0,2:-0.24}; seen=set()
-    labs=[m["label"] for m in MV][::-1]
-    for yi,m in enumerate(MV[::-1]):
-        for mi,key in enumerate(["m1","m2","m3"]):
-            v=m[key]
-            if not v: continue
-            y=yi+off[mi]; col=PAL["prot"] if v[0]<1 else PAL["risk"]
-            axf.plot([v[1],v[2]],[y,y],color=col,lw=1.4,zorder=2)
-            lab=mlab[mi] if mi not in seen else None; seen.add(mi)
-            axf.scatter([v[0]],[y],s=42,c=[col],marker=mmark[mi],edgecolor="k",lw=0.5,zorder=3,label=lab)
-            axf.text(v[2]+0.02,y,f"{v[0]:.2f}{'*' if v[3]<0.05 else ''}",va="center",fontsize=6,color=col)
-    axf.axvline(1,color="k",ls="--",lw=0.8); axf.set_yticks(range(len(labs)))
-    axf.set_yticklabels(labs,fontsize=6.5)
-    axf.set_xlabel("HR per SD with 95% CI (HR<1 protective)",fontsize=7.5)
-    axf.set_xlim(0.55,1.35); axf.set_ylim(-0.55,len(labs)-1+0.85)  # headroom on top for legend strip
-    axf.legend(loc="upper center",ncol=3,fontsize=6,frameon=False,
-               handletextpad=0.25,columnspacing=0.9,borderpad=0.1)
-    axf.set_title("Immune-survival attenuates after\nHPV adjustment (HPV-driven)",fontsize=7.3)
-    panel_tag(axf,"f")
-    fig.suptitle("Figure 4. One HPV axis: H&E infers HPV status, and explains the HPV-driven immune-survival association",
-                 fontsize=10,y=0.985)
-    save(fig,"Fig4_HPV_survival")
+    from pathlib import Path
+    import subprocess, sys
+    subprocess.run([sys.executable, str(Path(__file__).with_name("fig4_clinical_plot.py"))], check=True)
+
 
 # ==================== SUPPLEMENTARY ====================
 def s1():
@@ -531,7 +445,7 @@ def fig5():
 
 if __name__=="__main__":
     import sys
-    todo=sys.argv[1:] or ["fig2","fig3","fig4","fig5","s1","s2","s3"]  # s4() optional all-8 supp
+    todo=sys.argv[1:] or ["fig2","fig3","fig5","s1","s2","s3"]  # s4() optional all-8 supp
     for t in todo:
         try: globals()[t]()
         except Exception as e:

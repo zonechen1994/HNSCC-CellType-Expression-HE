@@ -1,10 +1,10 @@
 # Overall survival from image-derived cell abundance scores
 
-[Table 2](../scripts/prognosis_pred_abundance.py) reports a separate Cox model for each of eight **continuous** scores. The primary analysis has no cutpoint. Its development and evaluation stages can run on separate machines. Neither stage reads the cached Kaplan–Meier groups.
+[Table 2](../scripts/prognosis_pred_abundance.py) reports a separate Cox model for each of eight **continuous** scores. The primary analysis has no cutpoint. Its development and evaluation stages can run on separate machines. The only grouped comparison is the exploratory analysis in Supplementary Figure 7.
 
 ## Inputs and software
 
-Use Python 3.12 with the packages in [requirements.txt](../requirements.txt). The survival scripts use NumPy, pandas, SciPy, scikit-learn, lifelines and openpyxl. Matplotlib draws Figure 4 and Supplementary Figures 4 and 7. Only the optional TCGA maxstat analysis needs R and survminer 0.5.2.
+Use Python 3.12 with the packages in [requirements.txt](../requirements.txt). The survival scripts use NumPy, pandas, SciPy, scikit-learn, lifelines and openpyxl. Matplotlib draws Figure 4 and Supplementary Figures 4 and 7. Reproducing the TCGA cutoffs requires R and survminer 0.5.2. Applying them in HANCOCK requires Python only.
 
 Run the commands from the repository root. Set `SUPP` to a local directory containing the supplementary workbooks. Keep these workbooks outside the repository. No GPU or slide images are needed.
 
@@ -32,24 +32,41 @@ The first command requires only TCGA inputs. To run the second command separatel
 
 1. **Scale.** Estimate the mean and population SD (ddof 0) of each raw score across all 442 TCGA out-of-fold predictions, before matching survival records. Apply these constants to both cohorts. The scores retain their original scale and may be negative before standardization.
 2. **Association.** Fit a separate model in each cohort to estimate the hazard ratio per TCGA SD. Unadjusted models include 407 TCGA patients with 205 deaths and 701 HANCOCK patients with 192 deaths. The adjusted models include 358 patients with 176 deaths in TCGA (age, sex and AJCC stage) and 550 patients with 161 deaths in HANCOCK (age, sex, pT and pN). For the two viral-status sensitivity models use the same complete cases with and without adjustment for HPV in TCGA or p16 in HANCOCK.
-3. **Diagnostics.** Assess proportional hazards using scaled Schoenfeld residuals with a rank time transform. Report Benjamini–Hochberg q values across all eight cell types separately by cohort, model and exposure definition. No cell types are dropped based on their P values.
+3. **Diagnostics.** Assess proportional hazards using scaled Schoenfeld residuals with a rank time transform. Report Benjamini-Hochberg q values across all eight cell types separately by cohort, model and exposure definition. No cell types are dropped based on their P values.
 4. **Prediction.** Fit the clinical model (age, sex, pT and pN) and eight models adding one score each in the same 331 TCGA patients with 154 deaths. Apply the fixed coefficients in HANCOCK. External hazard ratios in step 2 quantify associations. Only the TCGA coefficients enter the transported risk models.
-5. **Discrimination.** Compare Harrell’s C on the same 550 HANCOCK complete cases. Use 1,000 paired patient bootstrap samples, seed 42, with fixed predictions. Following the `CI_notes` sheet in Additional file 5, changes in C use the patient order in the prediction file. Absolute C intervals use the `OS_scores` order to match the clinical comparator in Additional file 8. Omitting `--file8` uses prediction order for both. This can change the finite bootstrap limits for absolute C. The point estimates and paired differences are unchanged.
+5. **Discrimination.** Compare the C-index in the same 550 HANCOCK complete cases. Use 1,000 paired patient bootstrap samples, seed 42, with fixed predictions. Following the `CI_notes` sheet in Additional file 5, changes in the C-index use the patient order in the prediction file. Absolute C-index intervals use the `OS_scores` order to match the clinical comparator in Additional file 8. Omitting `--file8` uses prediction order for both. This can change the finite bootstrap limits for the absolute C-index. The point estimates and paired differences are unchanged.
 
-The primary outputs in `results/survival/primary/` include `Table2.csv`, `Cox.csv`, `PH.csv`, `C_index.csv` and `C_index_CIs.csv`. The Table 2 formatter accepts only adjusted continuous estimates from both cohorts. Running `python scripts/make_table2_uni_multi.py` regenerates the formatted table from the new Cox output.
+The primary outputs in `results/survival/primary/` include `TCGA_scale.csv`, `Table2.csv`, `Cox.csv`, `PH.csv`, `C_index.csv` and `C_index_CIs.csv`. The Table 2 formatter accepts only adjusted continuous estimates from both cohorts. Running `python scripts/make_table2_uni_multi.py` regenerates the formatted table from the new Cox output.
 
-## Secondary binary analyses and Supplementary Figure 7
+## Supplementary Figure 7
+
+We derived one cutoff per raw score using the maximally selected log-rank statistic in TCGA (407 patients, 205 deaths, minimum group proportion 0.20). The [R function](../scripts/tcga_cutpoint.R) receives only TCGA scores and follow-up. The development command checks all eight results against the numerical values stored in [the analysis script](../scripts/prognosis_supplementary.py). Use `--rscript` to specify the Rscript executable.
 
 ```bash
 python scripts/prognosis_supplementary.py --stage develop \
-    --file7 "$SUPP/Additional_file_7_Calibration.xlsx" --maxstat
+    --file7 "$SUPP/Additional_file_7_Calibration.xlsx"
 python scripts/prognosis_supplementary.py --stage evaluate
 python scripts/plot_survival.py
 ```
 
-The baseline sensitivity analysis uses the TCGA median among the 442 scored patients. The optional `--maxstat` step estimates one maximally selected log-rank cutpoint per cell type using only TCGA patients with follow-up (407 patients, 205 deaths, minimum group proportion 0.20). Use `--rscript` to specify an Rscript executable. Each TCGA threshold is saved in `tcga_thresholds.json` before loading HANCOCK. A score strictly above the saved value defines the high group. Ties stay in the low group. Evaluation uses the saved values directly without estimating external quantiles or choosing among thresholds using external outcomes.
+The evaluation command can run separately with only HANCOCK data. A raw score strictly above its TCGA cutoff defines the high group. Ties are in the low group. No external outcome enters the assignment. The cutoffs were derived during revision, after the original exploratory analysis of both cohorts.
 
-The secondary outputs are in `results/survival/sensitivity/`. The plotting command uses only these estimates for `results/survival/Figure_S7.pdf`. Panel a uses the fixed TCGA median. Panel b uses the fixed TCGA maxstat threshold. Both panels show the high and low group sizes and the adjusted hazard ratios in HANCOCK.
+- `Maxstat_thresholds.csv` gives the TCGA cutoffs and derivation statistics.
+- `Maxstat_external.csv` gives both Cox models in HANCOCK. Panel a shows HRs for high versus low scores adjusted for age, sex, pT and pN (550 patients, 161 deaths). Benjamini-Hochberg q values cover eight scores per model.
+- `S7_KM.csv` contains event and censor counts for panels b-i (701 patients, 192 deaths). The curves and nominal log-rank P values are unadjusted. Follow-up in months uses 365.25/12 days per month.
+
+## Supplementary Table 1
+
+Use the same continuous scores and TCGA scale as Table 2. The smoking analysis also requires the TCGA smoking history CSV (columns `case`, `smoke`) and the HANCOCK structured clinical JSON (`patient_id`, `smoking_status`). Supply these local files separately. Current and former smokers are compared with never smokers. Unknown or missing histories are excluded only when smoking is a covariate.
+
+```bash
+python scripts/smoking_sensitivity.py --root . \
+    --file7 "$SUPP/Additional_file_7_Calibration.xlsx" \
+    --tcga-smoking /path/to/gdc_site_smoking.csv \
+    --hancock-clinical /path/to/clinical_data.json
+```
+
+`S1_smoking.csv` reports all eight scores in each cohort under three specifications (clinical, clinical plus smoking, and clinical plus smoking and viral status). Viral status is HPV in TCGA and p16 in HANCOCK. Both supplementary analyses write to `results/survival/sensitivity/`.
 
 ## Redrawing the main and supplementary figures
 
@@ -68,24 +85,15 @@ For a single figure, add `--figure 4`, `--figure S4` or `--figure S7`. Add `--pn
 | Figure 4a-c | `Fig4a_ROC`, `Fig4b_AUC` and `Fig4c` in Additional file 4. The script checks the ROC coordinates against the cached curves before using their AUC intervals. The HANCOCK endpoint is p16 status. |
 | Figure 4d | Continuous clinical models in `Cox`, in Table 2 order. Each HR is per TCGA SD. |
 | Figure 4e | `C_index_CIs` in HANCOCK. Each row compares the model with one additional continuous score to the same clinical model. Whiskers show paired 95% intervals for the difference in C. |
-| Supplementary Figure 4 | `SFig4a_unadjusted`, `SFig4b_CPTAC_null`, `SFig4c-d_KM`, `SFig4e-j_KM` and `SFig4k_adjusted` in Additional file 4. The script reconstructs Kaplan-Meier estimates from the event and censor counts and checks the risk sets, probabilities and nominal log-rank P values. |
-| Supplementary Figure 7 | `Median_scale`, `Cox` (median), `Maxstat_thresholds` and `Maxstat_external` in Additional file 5. |
+| Supplementary Figure 4 | `SFig4a_unadjusted` and `SFig4b_CPTAC_null` in Additional file 4. Continuous H&E scores use the TCGA SD. RNA-derived cell fractions use the CPTAC SD. |
+| Supplementary Figure 7 | `Maxstat_thresholds`, `Maxstat_external` and `S7_KM` in Additional file 5. The plotter checks group sizes, deaths, risk sets, survival probabilities and nominal log-rank P values. |
 
 ## Verification
 
 ```bash
 python -m unittest discover -s tests -v
-python tests/verify_survival.py --file5 "$SUPP/Additional_file_5_Survival_results.xlsx"
+python tests/verify_survival.py --file5 "$SUPP/Additional_file_5_Survival_results.xlsx" \
+    --file4 "$SUPP/Additional_file_4_Source_Data.xlsx"
 ```
 
-The unit tests use synthetic data. The second command checks the complete runs above against all seven numeric worksheets of Additional file 5, including both exposure definitions in `Cox`, the term-level PH results and the paired discrimination intervals.
-
-## Original exploratory analyses
-
-To aid clinical interpretation, the original analysis explored whether a shared percentile for each cell type could define groups with different overall survival in both TCGA and HANCOCK. Each candidate percentile was applied to each cohort’s own score distribution. The corresponding numerical score thresholds could therefore differ.
-
-The [original implementation](https://github.com/zonechen1994/HNSCC-CellType-Expression-HE/blob/28b45cec029d892033b648c1e05af68628cfbba0/scripts/prognosis_pred_abundance.py) considered the 20th through 80th percentiles in five-point increments. It retained candidates with the same direction of association and nominal log-rank P < 0.05 in both cohorts, then minimized the larger P value. This gave the 80th percentile for T cells, the 55th for B cells and the 35th for fibroblasts. For the other five scores no candidate met those criteria and each cohort’s median was used.
-
-Supplementary Figure 4a and 4c-k and the smoking analysis in Supplementary Table 1 use these exploratory groups. Panel 4b of the supplement uses continuous RNA-derived cell fractions in CPTAC. The P values are descriptive. Both cohorts contributed survival outcomes to selection, so the original HANCOCK comparisons cannot establish independent replication. A new cohort would be needed for independent confirmation of the revised cutoffs.
-
-The original figure scripts read `figures/paper/cache/prognosis_pred.json`. The revised estimation scripts neither read nor overwrite this cache. The earlier grouped analysis and the revised continuous analysis are distinct, and their hazard ratios have different interpretations.
+The unit tests use synthetic data. After running both stages, the second command checks the continuous models, diagnostics, discrimination, fixed cutoffs, and survival curves. If `S1_smoking.csv` is present it also checks all 48 estimates for Supplementary Table 1. With `--file4`, it checks both panels of Supplementary Figure 4, including refitting the CPTAC models from the local RNA-derived fractions and survival data.

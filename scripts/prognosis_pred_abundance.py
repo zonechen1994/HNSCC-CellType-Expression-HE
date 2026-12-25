@@ -74,6 +74,7 @@ def develop(root, file7, out):
     out.mkdir(exist_ok=True, parents=True)
     cox.to_csv(out / "TCGA_Cox.csv", index=False)
     ph.to_csv(out / "TCGA_PH.csv", index=False)
+    pd.DataFrame(scale).to_csv(out / "TCGA_scale.csv", index_label="cell")
     (out / LOCK).write_text(json.dumps(lock, indent=2, allow_nan=False) + "\n")
 
 
@@ -147,13 +148,13 @@ def concordance(data, z, lock, file8, draws=DRAWS):
     columns = [
         "Added score",
         "Patients",
-        "Clinical C",
+        "Clinical C-index",
         "Clinical 95% CI low",
         "Clinical 95% CI high",
-        "Augmented C",
+        "Augmented C-index",
         "Augmented 95% CI low",
         "Augmented 95% CI high",
-        "Change in C",
+        "Change in C-index",
         "Change 95% CI low",
         "Change 95% CI high",
     ]

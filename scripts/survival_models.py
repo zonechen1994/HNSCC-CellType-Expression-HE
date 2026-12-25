@@ -14,7 +14,7 @@ def fit(data, covariates):
 
 def associations(data, exposure, cohort, mode):
     """Estimate associations within a cohort. Exposure definitions are fixed upstream."""
-    if mode not in ("continuous", "median", "maxstat"):
+    if mode not in ("continuous", "maxstat"):
         raise ValueError("Unknown exposure definition")
     if not data.index.equals(exposure.index) or not np.isfinite(exposure.to_numpy()).all():
         raise ValueError("Exposures must align with the analysis rows")

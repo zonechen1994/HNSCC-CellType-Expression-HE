@@ -27,8 +27,7 @@ def dump(name,obj):
     print("  cached",name)
 
 from scipy.stats import pearsonr, spearmanr
-from lifelines import CoxPHFitter, KaplanMeierFitter
-from lifelines.statistics import logrank_test
+from lifelines import CoxPHFitter
 
 # ---- gene list helper (aligned to coef_slope.txt / test_preds.txt columns) ----
 def genes_of(ct): return list(pd.read_csv(f"{TRAIN_RUN}/breast_{ct}_gene_file.csv")["gene"])
@@ -115,8 +114,8 @@ for marker in ["CD3_density","CD8_density"]:
     print(f"  {marker}: rho={r.correlation:.3f} p={r.pvalue:.1e} n={len(c)}")
 dump("ihc",ihc_out)
 
-# ================= 6. survival: HANCOCK OS/DSS Cox + KM; TCGA theta Cox (Fig4) =================
-print("[6] survival Cox + KM")
+# ================= 6. survival: HANCOCK OS/DSS Cox; TCGA theta Cox (Fig4) =================
+print("[6] survival Cox")
 def cox_hr(z,T,E):
     s=CoxPHFitter().fit(pd.DataFrame({"T":T,"E":E,"z":z}),"T","E").summary.loc["z"]
     return float(np.exp(s["coef"])),float(np.exp(s["coef lower 95%"])),float(np.exp(s["coef upper 95%"])),float(s["p"])
@@ -140,17 +139,7 @@ for ct in thT.columns:
         surv["tcga_os"]["hr"][ct]=cox_hr(zc(thT.loc[comT,ct].values),svT.loc[comT,"time_days"].values,svT.loc[comT,"event"].values)
 print(f"  tcga_os: n={len(comT)} T-cell HR={surv['tcga_os']['hr']['T cell'][0]:.2f}")
 dump("survival_cox",surv)
-# KM groups (HANCOCK T cell & Macrophage, OS)
-svh=pd.read_csv(f"{HANCOCK_RUN}/survival.csv",dtype={'case':str}).set_index("case")
-com=[c for c in ab_h.index if c in svh.index]
-km_out={}
-for ct in ["Macrophage","T cell"]:
-    v=ab_h.loc[com,ct]; hi=(v>=v.median()).values
-    Tm=svh.loc[com,"time_days"].values/30.44; E=svh.loc[com,"event"].values
-    lr=logrank_test(Tm[hi],Tm[~hi],E[hi],E[~hi]).p_value
-    km_out[ct]={"time":Tm.tolist(),"event":E.tolist(),"hi":hi.tolist(),"logrank_p":float(lr)}
-    print(f"  KM {ct}: logrank p={lr:.4f}")
-dump("km_hancock",km_out)
+
 # immune abundance by HPV status (HANCOCK) — biology panel
 hpv_h=pd.read_csv(f"{HANCOCK_RUN}/hpv.csv",dtype={'case':str}).set_index("case")["hpv_p16"].map({"positive":1,"negative":0})
 byhpv={}

@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from make_table2_uni_multi import TABLE_ORDER
 from plot_figure4 import continuous_results, primary_tables
-from plot_supplementary4 import km_fit, risk_counts
-from plot_survival import thresholds
+from plot_survival import km_fit, risk_counts, thresholds
+from prognosis_supplementary import TCGA_CUTOFFS
 from survival_graphics import ordered
 
 
@@ -21,7 +21,7 @@ def estimates():
     rows = []
     for cell in reversed(TABLE_ORDER):
         for cohort in ("TCGA", "HANCOCK"):
-            for mode in ("continuous", "median"):
+            for mode in ("continuous", "maxstat"):
                 for model in ("clinical", "unadjusted"):
                     # Deliberately different from the estimates in the main panel.
                     hr = 0.8 if mode == "continuous" and model == "clinical" else 1.5
@@ -37,9 +37,9 @@ def discrimination():
         {
             "Added score": list(TABLE_ORDER),
             "Patients": 12,
-            "Clinical C": 0.6,
-            "Augmented C": 0.61,
-            "Change in C": 0.01,
+            "Clinical C-index": 0.6,
+            "Augmented C-index": 0.61,
+            "Change in C-index": 0.01,
         }
     )
 
@@ -71,22 +71,26 @@ class SurvivalFigureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "complete cases"):
             continuous_results(estimates(), frame)
         frame = discrimination()
-        frame.loc[0, "Change in C"] *= -1
+        frame.loc[0, "Change in C-index"] *= -1
         with self.assertRaises(AssertionError):
             continuous_results(estimates(), frame)
 
     def test_fixed_threshold_panels(self):
         cox = estimates()
-        medians = pd.DataFrame({"cell": list(TABLE_ORDER), "median": 0.1})
-        cuts = medians.rename(columns={"median": "cutpoint"}).assign(cutpoint=0.16)
-        external = cox.loc[(cox["mode"] == "median") & (cox.cohort == "HANCOCK")].rename(
+        cuts = pd.DataFrame(TCGA_CUTOFFS.items(), columns=["cell", "cutpoint"])
+        km = pd.DataFrame({"cell": list(TABLE_ORDER) * 2, "Group": ["High"] * 8 + ["Low"] * 8})
+        external = cox.loc[(cox["mode"] == "maxstat") & (cox.cohort == "HANCOCK")].rename(
             columns={"n_high": "high", "q_within_8": "q", "HR": "hr"}
         )
-        a, b = thresholds(cox, medians, external, cuts)
-        self.assertTrue((a.HR.eq(1.5) & a.cohort.eq("HANCOCK") & a.cutoff.eq(0.1)).all())
-        self.assertTrue((b.model.eq("clinical") & b.cutoff.eq(0.16)).all())
+        a, b, _ = thresholds(external, cuts, km)
+        self.assertTrue(a.model.eq("clinical").all())
+        self.assertTrue(b.model.eq("unadjusted").all())
+        self.assertEqual(a.cutoff.to_dict(), TCGA_CUTOFFS)
+        self.assertEqual(b.cutoff.to_dict(), TCGA_CUTOFFS)
         with self.assertRaises(ValueError):
-            thresholds(cox, medians, external.assign(high=2.5), cuts)
+            thresholds(external.assign(high=2.5), cuts, km)
+        with self.assertRaises(AssertionError):
+            thresholds(external, cuts.assign(cutpoint=0.1), km)
 
     def test_product_limit_ties_and_risk_counts(self):
         tab = pd.DataFrame(
@@ -95,7 +99,7 @@ class SurvivalFigureTests(unittest.TestCase):
                 "At risk": [5, 3, 2],
                 "Events": [1, 1, 0],
                 "Censored": [1, 0, 2],
-                "Survival": [0.8, 0.5333, 0.5333],
+                "Survival": [0.8, 8 / 15, 8 / 15],
             }
         )
         km = km_fit(tab)
