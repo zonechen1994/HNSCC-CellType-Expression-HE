@@ -7,15 +7,27 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from matplotlib.mathtext import MathTextParser
 from scipy.stats import fisher_exact
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "figures/paper"))
 from gene_overlap_analysis import overlap
+from plot_figure2 import p_label
 from protein_ext_compute import image_weights, pseudobulk
 from validation_inputs import prepare_panels, rank_genes
 from validation_stats import correlations, panel_median, patient_weights
 from weight_labels import HE_WEIGHTS, RNA_WEIGHTS, normalize_profiles
+
+
+class LabelTests(unittest.TestCase):
+    def test_upright_p_with_superscript_exponent(self):
+        glyphs = MathTextParser("path").parse(p_label(1.3e-55)).glyphs
+        face, size, code, *_, baseline = glyphs[0]
+        self.assertEqual(chr(code), "P")
+        self.assertNotRegex(face.style_name.lower(), "italic|oblique")
+        self.assertEqual("".join(chr(g[2]) for g in glyphs[-2:]), "55")
+        self.assertTrue(all(g[1] < size and g[-1] > baseline for g in glyphs[-2:]))
 
 
 class PanelTests(unittest.TestCase):

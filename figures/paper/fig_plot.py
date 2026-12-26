@@ -394,10 +394,10 @@ def s3():
 # ==================== S4 - cross-cohort well-predicted gene overlap (Venn) ==========
 def _pfmt(p):
     """Two-sided Fisher p as 'P < 10^-300' / 'P = 4×10^-265'."""
-    if p<=0 or p<1e-300: return "$P < 10^{-300}$"
+    if p<=0 or p<1e-300: return r"$\mathrm{P} < 10^{-300}$"
     import math
     e=int(math.floor(math.log10(p))); m=p/10**e
-    return f"$P = {m:.1f}\\times10^{{{e}}}$"
+    return f"$\\mathrm{{P}} = {m:.1f}\\times10^{{{e}}}$"
 
 def s4():
     from matplotlib_venn import venn2, venn2_circles

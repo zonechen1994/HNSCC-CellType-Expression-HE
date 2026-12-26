@@ -82,7 +82,7 @@ def bars(ax, x, frame, width, colors, label=None, annotate=True):
 
 def p_label(p):
     m, e = f"{p:.1e}".split("e")
-    return f"$P = {m} \\times 10^{{{int(e)}}}$"
+    return f"$\\mathrm{{P}} = {m} \\times 10^{{{int(e)}}}$"
 
 
 def marker(ax, frame, j, protein):
