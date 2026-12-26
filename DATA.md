@@ -40,6 +40,8 @@ The main archived inputs are
 
 **CPTAC target measurements.** See [Figure 2](docs/figure2.md) for UMich TMT input options and the BayesPrism configuration. The bundled primary fractions suffice for the assisted protein comparison. Recomputing external RNA correlations additionally requires `Z_*.csv`.
 
+The [analysis by CPTAC primary site](docs/figure2.md#cptac-results-by-primary-site) also requires a local case-to-site table and the primary, Puram and multisite BayesPrism outputs. Each reference directory supplies both the fractions and the expression matrices. The guide lists the required columns and file names.
+
 **Whole-slide images.** Public and too large to redistribute.
 - TCGA-HNSC: NIH Genomic Data Commons, https://portal.gdc.cancer.gov/projects/TCGA-HNSC
 - CPTAC-HNSCC: The Cancer Imaging Archive, https://www.cancerimagingarchive.net/collection/cptac-hnscc/ (also on the GDC)

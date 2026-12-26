@@ -96,6 +96,36 @@ The optional `--descriptive` switch adds `RNA_conditional.csv` or `Protein_condi
 
 All primary intervals are pointwise 95% percentile intervals with fixed models and panels. Each of 1,000 draws resamples patients with replacement using seed 42. The same draws are used in all paired contrasts. Undefined correlations are omitted within each draw. The matched reference comparison omits a gene from all three medians if it is constant in any reference in a draw.
 
+### CPTAC results by primary site
+
+[The primary-site analysis](../scripts/cptac_subsites.py) evaluates the same TCGA-trained image model against three BayesPrism references. It reproduces the exploratory results in the `CPTAC_subsites` worksheet of Additional file 6. The `CPTAC_site_guide` worksheet explains the groups.
+
+Run the TCGA step above first to create `results/figure2/TCGA_locks.csv`. The site analysis verifies that file against the five TCGA folds before reading CPTAC inputs. In addition to the [model and feature files](../DATA.md), provide these local inputs.
+
+- A CSV with one row per case and columns `case` and `site_organ`. Use the case identifiers in the CPTAC metadata and the GDC primary tumor site labels used for Table 1. Retain the detailed site names, including `Tongue, NOS` and `Base of tongue, NOS`. The analysis reads only those two columns.
+- A primary oropharyngeal reference directory and the Puram and multisite DKFZ HNSCatlas directories, in the order below. Each must contain patient-indexed `theta.csv` fractions and eight `Z_*.csv` matrices of expression estimates. Alternative deconvolutions are separate study intermediates.
+- The raw H&E scores in `run/CPTAC_HNSC/pred_abundance.csv`, included in the repository.
+
+```bash
+python scripts/cptac_subsites.py --sites /path/to/cptac_sites.csv \
+    --reference /path/to/oropharyngeal \
+    --references /path/to/puram /path/to/multisite
+```
+
+The default paths under `run/CPTAC_HNSC/` are `gdc_site_smoking.csv` and the directories `deconv/bayesprism_oropharyngeal`, `deconv/bayesprism` and `deconv/bayesprism_dkfz_matched`. Use `--root` or `HNSC_ROOT` for the parent of `run/`. Use the same `--out` directory as the TCGA step if you changed it.
+
+The primary RNA reference defines the matched patient set. Each reference and the image predictions must cover those patients. We grouped base of tongue and tonsil with oropharynx. Sites with at least 10 patients were analyzed separately. Larynx (49), tongue (21) and floor of mouth (18) account for 88 patients. The pooled estimate includes these patients and 22 others from smaller groups.
+
+For each of eight cell types, the expression statistic is the median gene-wise Pearson correlation across patients. Within each site, a TCGA panel gene must be evaluable with all three references. The abundance statistic is the Spearman correlation between the raw score and the RNA-derived fraction. Negative scores are retained. Both statistics use 1,000 paired patient bootstrap samples within each group (seed 42) and pointwise 95% percentile intervals. Ranks are recomputed in each draw, averaging ties. A gene with an undefined correlation in any reference is omitted from all three medians for that draw.
+
+The script writes only group summaries to `results/figure2/CPTAC_subsites.csv`. To check the output against the study workbook, set `SUPP` as above and run the verifier separately.
+
+```bash
+python tests/verify_subsites.py --file6 "$SUPP/Additional_file_6_Source_data.xlsx"
+```
+
+The verifier checks 8,000 TCGA ranks, 96 rows covering three sites and the pooled cohort, and the 24 pooled expression estimates in `Reference_CIs`. For a custom output directory pass `--results` to the verifier. These comparisons describe agreement with deconvolved RNA. They cannot establish equal performance across sites or confirm the cellular origin of expression.
+
 ### Verify the numbers
 
 ```bash
