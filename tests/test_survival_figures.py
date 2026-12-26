@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -14,7 +15,7 @@ from make_table2_uni_multi import TABLE_ORDER
 from plot_figure4 import continuous_results, primary_tables
 from plot_survival import km_fit, risk_counts, thresholds
 from prognosis_supplementary import TCGA_CUTOFFS
-from survival_graphics import ordered
+from survival_graphics import STYLE, forest, ordered
 
 
 def estimates():
@@ -45,6 +46,18 @@ def discrimination():
 
 
 class SurvivalFigureTests(unittest.TestCase):
+    def test_negative_tick_labels_use_ascii_hyphens(self):
+        with plt.rc_context(STYLE):
+            fig = plt.figure()
+            try:
+                ticks = [-0.02, -0.01, 0, 0.01]
+                ax = forest(fig, 50, 50, 180, 60, 2, ticks, (-0.025, 0.015), linear=True)
+                expected = [f"{x:g}" for x in ticks]
+                self.assertEqual([t.get_text() for t in ax.get_xticklabels()], expected)
+                self.assertEqual(ax.xaxis.get_major_formatter().fix_minus("-0.01"), "-0.01")
+            finally:
+                plt.close(fig)
+
     def test_main_requires_only_primary_outputs(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "primary"

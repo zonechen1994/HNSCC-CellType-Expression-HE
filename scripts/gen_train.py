@@ -11,7 +11,7 @@ Usage: python gen_train.py <PROJECT> <mode> <per_gpu> [gpus]
 
 说明: 训练脚本 1main_*.py 用相对路径 ./<PROJECT>/ 读输入、写 results。这里让它以
 cwd=run 运行(脚本用绝对路径定位, 其同目录模块经 sys.path[0] 自动可导入), 于是
-./<PROJECT>/ == run/<PROJECT>/ —— 真实目录, 不再依赖 prediction/<PROJECT> 软链接。
+./<PROJECT>/ == run/<PROJECT>/ -- 真实目录, 不再依赖 prediction/<PROJECT> 软链接。
 """
 import os, sys, subprocess, time, pandas as pd
 from collections import deque

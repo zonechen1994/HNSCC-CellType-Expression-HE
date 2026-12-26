@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fig 4 — H&E-inferred immune infiltration: IHC-validated + spatially resolved.
+"""Fig 4 - H&E-inferred immune infiltration: IHC-validated + spatially resolved.
 (a,b) 预测T丰度 vs TMA IHC CD3/CD8 密度  (c) HANCOCK 高清 B/T 空间叠加示例。"""
 import os, json, numpy as np
 os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
@@ -9,6 +9,7 @@ from matplotlib import gridspec
 import matplotlib.image as mpimg
 from scipy import stats as _st
 plt.rcParams.update({
+    "axes.unicode_minus": False,
     "pdf.fonttype":42,"ps.fonttype":42,"font.family":"sans-serif","font.sans-serif":["DejaVu Sans","Arial"],
     "font.size":8,"axes.linewidth":0.8,"axes.titlesize":9,"axes.labelsize":8.5,
     "xtick.labelsize":7.5,"ytick.labelsize":7.5,"legend.fontsize":7.5,
@@ -49,7 +50,7 @@ for k,mk in enumerate(["CD3_density","CD8_density"]):
     ax.fill_between(xs,lo,hi,color=PAL["risk"],alpha=0.30,linewidth=0)
     for _yb in (lo, hi):   # 带宽随 n 收缩, 加细边界线保证可见
         ax.plot(xs, _yb, color=PAL["risk"], lw=0.45, alpha=0.85, zorder=1)
-    ax.set_title(f"{mk.split('_')[0]}: predicted T-cell vs IHC density\nr={d['rho']:.3f} (95% CI {_clo:.3f}–{_chi:.3f}), p<1e-20, n={d['n']}",fontsize=8)
+    ax.set_title(f"{mk.split('_')[0]}: predicted T-cell vs IHC density\nr={d['rho']:.3f} (95% CI {_clo:.3f}-{_chi:.3f}), p<1e-20, n={d['n']}",fontsize=8)
     ax.set_xlabel("Predicted T-cell abundance (WSI)\nline: OLS fit, band: 95% CI of the fit",fontsize=7.5)
     ax.set_ylabel("TMA IHC density (cells/mm²)",fontsize=7.5)
     tag(ax,"ab"[k])

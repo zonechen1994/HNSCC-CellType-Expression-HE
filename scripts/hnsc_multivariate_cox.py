@@ -65,7 +65,7 @@ def models(ab, surv, clin, hpv_col, cohort, covs):
             r2=fit_hr(base[["T","E","z"]+cc+[hpv_col]])
             if r2: P(f"  ③ +临床+HPV       HR={r2[0]:.2f} ({r2[1]:.2f}-{r2[2]:.2f}) p={r2[3]:.4f} n={r2[4]}"+(f"  [HPV自身 HR={r2[5][0]:.2f} p={r2[5][1]:.4f}]" if r2[5] else ""))
 
-P("多变量 Cox — 丰度调整临床/HPV 后是否独立预后 (HR<1=保护)")
+P("多变量 Cox - 丰度调整临床/HPV 后是否独立预后 (HR<1=保护)")
 
 # ===== TCGA =====
 theta=pd.read_csv("run/TCGA_HNSC/deconv/bayesprism_oropharyngeal_v2/theta.csv",index_col=0); theta.index=theta.index.astype(str)

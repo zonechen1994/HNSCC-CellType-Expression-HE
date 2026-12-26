@@ -12,6 +12,7 @@ from matplotlib import gridspec
 from matplotlib.patches import FancyBboxPatch
 from scipy.stats import gaussian_kde, pearsonr, t as tdist
 plt.rcParams.update({
+    "axes.unicode_minus": False,
     "pdf.fonttype":42,"ps.fonttype":42,"font.family":"sans-serif",
     "font.sans-serif":["DejaVu Sans","Arial","Helvetica"],
     "font.size":8,"axes.linewidth":0.8,"axes.titlesize":9,"axes.labelsize":8.5,
@@ -79,7 +80,7 @@ tag(axa,"a")
 # ================= (b) 分层阶梯: Malignant vs 伪bulk 分组柱 =================
 axb=fig.add_subplot(gs[0,1])
 steps=["All","High ceiling","Well-predicted","Both"]
-labels=["All\ngenes","High RNA–\nprot. r","Well-\npredicted","Both"]
+labels=["All\ngenes","High RNA-\nprot. r","Well-\npredicted","Both"]
 lm=C["ladder_mal"]; lp=C["ladder_pb"]
 x=np.arange(len(steps)); w=0.38
 mv=[lm[s]["median"] for s in steps]; pv=[lp[s]["median"] for s in steps]
@@ -104,7 +105,7 @@ ptop=[v+(ep[1][i] if ep is not None else 0) for i,v in enumerate(pv)]
 for xi,v,tp in zip(x-w/2,mv,mtop): axb.text(xi,tp+0.008,f"{v:.2f}",ha="center",fontsize=6.6,fontweight="bold")
 for xi,v,tp in zip(x+w/2,pv,ptop): axb.text(xi,tp+0.008,f"{v:.2f}",ha="center",fontsize=6.6,fontweight="bold")
 axb.axhline(med,color=PAL["risk"],lw=1.1,ls="--")
-axb.text(len(steps)-0.55,med+0.006,"median mRNA–protein r",color=PAL["risk"],fontsize=6.2,ha="right")
+axb.text(len(steps)-0.55,med+0.006,"median mRNA-protein r",color=PAL["risk"],fontsize=6.2,ha="right")
 tick=[f"{labels[i]}\nn={lm[steps[i]]['n']}" for i in range(len(steps))]
 axb.set_xticks(x); axb.set_xticklabels(tick,fontsize=6.8)
 axb.tick_params(axis="x",length=0,pad=3)
@@ -140,7 +141,7 @@ def _pf(pp):
 rr,_rcp=pearsonr(sx,sy)
 _ng=len(sx); _z=np.arctanh(np.clip(rr,-0.999,0.999)); _se=1/np.sqrt(max(_ng-3,1))
 _rlo=np.tanh(_z-1.96*_se); _rhi=np.tanh(_z+1.96*_se)
-rbox(axd,0.03,0.96,f"r = {rr:.3f}\n95% CI {_rlo:.3f}–{_rhi:.3f}\n{_pf(_rcp)}",fc="#fff5ec",ec=PAL["risk"])
+rbox(axd,0.03,0.96,f"r = {rr:.3f}\n95% CI {_rlo:.3f}-{_rhi:.3f}\n{_pf(_rcp)}",fc="#fff5ec",ec=PAL["risk"])
 axd.axhline(0,color="#ccc",lw=0.6); axd.axvline(0.4,color="#777",lw=0.8,ls=":")
 axd.set_xlabel("Measured mRNA-protein PCC\nline: OLS fit, band: 95% CI of the fit")
 axd.set_ylabel("Pseudobulk (RNA-derived weights)\nvs protein PCC")
@@ -166,7 +167,7 @@ for k,e in enumerate(C["examples"]):
     _m=~(np.isnan(p)|np.isnan(o)); _n=int(_m.sum()); _mp=pearsonr(p[_m],o[_m])[1]
     _z=np.arctanh(np.clip(e['r'],-0.999,0.999)); _se=1/np.sqrt(max(_n-3,1))
     _rlo=np.tanh(_z-1.96*_se); _rhi=np.tanh(_z+1.96*_se)
-    rbox(ax,0.04,0.97,f"r = {e['r']:.3f}\n95% CI {_rlo:.3f}–{_rhi:.3f}\n{_pf(_mp)}",fc="#fbeff2",ec=PAL["cptac"],fs=5.6)
+    rbox(ax,0.04,0.97,f"r = {e['r']:.3f}\n95% CI {_rlo:.3f}-{_rhi:.3f}\n{_pf(_mp)}",fc="#fbeff2",ec=PAL["cptac"],fs=5.6)
     ax.set_xlabel("Predicted expression (log CPM)\nband: 95% CI of the fit",fontsize=7)
     if k==0:
         ax.set_ylabel("Measured protein (z-score)",fontsize=7); tag(ax,"d")

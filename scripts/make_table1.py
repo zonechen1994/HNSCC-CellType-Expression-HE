@@ -11,7 +11,7 @@
   病人的 grading 字段被误填成列名 "hpv_association_p16", 这里置为缺失
   (与 fix_hancock_grade.py 一致), 避免 grade 沦为 p16 的代理。
 * 三个格子的源不在 repo 内, 以带出处的常量写入 (见 EXTERNAL 段):
-  TCGA race, TCGA grade, CPTAC race —— 均来自 cBioPortal / GDC 临床导出。
+  TCGA race, TCGA grade, CPTAC race -- 均来自 cBioPortal / GDC 临床导出。
 
 数据源
 ------

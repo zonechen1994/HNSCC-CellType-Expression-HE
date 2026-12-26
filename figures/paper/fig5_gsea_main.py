@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 from scipy.stats import spearmanr
 plt.rcParams.update({
+    "axes.unicode_minus": False,
     "pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif",
     "font.sans-serif": ["DejaVu Sans", "Arial"], "font.size": 8,
     "axes.linewidth": 0.8, "xtick.labelsize": 8, "ytick.labelsize": 8})

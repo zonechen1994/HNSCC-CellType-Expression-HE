@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S4 — 细胞丰度全账 + 双模态 marker 验证。
+"""S4 - 细胞丰度全账 + 双模态 marker 验证。
 (a) 8型 内部CV Spearman + CPTAC迁移(vs θ)  (b) CPTAC 预测丰度 vs 独立蛋白/RNA marker。"""
 import os, json, numpy as np, pandas as pd
 os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
@@ -8,6 +8,7 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
 plt.rcParams.update({
+    "axes.unicode_minus": False,
     "pdf.fonttype":42,"ps.fonttype":42,"font.family":"sans-serif","font.sans-serif":["DejaVu Sans","Arial"],
     "font.size":8,"axes.linewidth":0.8,"axes.titlesize":9,"axes.labelsize":8.5,
     "xtick.labelsize":7.5,"ytick.labelsize":7.5,"legend.fontsize":7.5,

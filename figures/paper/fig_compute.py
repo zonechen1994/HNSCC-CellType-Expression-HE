@@ -140,7 +140,7 @@ for ct in thT.columns:
 print(f"  tcga_os: n={len(comT)} T-cell HR={surv['tcga_os']['hr']['T cell'][0]:.2f}")
 dump("survival_cox",surv)
 
-# immune abundance by HPV status (HANCOCK) — biology panel
+# immune abundance by HPV status (HANCOCK) - biology panel
 hpv_h=pd.read_csv(f"{HANCOCK_RUN}/hpv.csv",dtype={'case':str}).set_index("case")["hpv_p16"].map({"positive":1,"negative":0})
 byhpv={}
 for ct in ["T cell","Dendritic","B cell","Macrophage"]:
@@ -207,7 +207,7 @@ if os.path.exists(f"{CACHE}/hpv_roc.npz") and os.path.exists(f"{CACHE}/hpv_perce
     print("HPV ROC already cached -> skipping GPU block. (delete hpv_roc.npz to recompute)")
     import sys; sys.exit(0)
 print("=== Starting HPV external (GPU) ===")
-# ================= 9. HPV ROC internal + external (Fig4a) — GPU =================
+# ================= 9. HPV ROC internal + external (Fig4a) - GPU =================
 import sys; sys.path.insert(0, os.getcwd()+"/code/SLIDE_EX_code/SLIDE_EX_code/prediction")
 import torch
 DEV=torch.device("cuda:0" if torch.cuda.is_available() else "cpu"); print("  device",DEV)

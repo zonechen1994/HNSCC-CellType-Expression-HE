@@ -10,6 +10,7 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
 plt.rcParams.update({
+    "axes.unicode_minus": False,
     "pdf.fonttype":42,"ps.fonttype":42,"font.family":"sans-serif",
     "font.sans-serif":["DejaVu Sans","Arial","Helvetica"],
     "font.size":8,"axes.linewidth":0.8,"axes.titlesize":9,"axes.labelsize":8.5,
@@ -71,7 +72,7 @@ def _pfmt(pp):
     if pp>=0.001: return f"P = {pp:.3f}"
     ss=f"{pp:.0e}".replace("e-0","e-").replace("e+0","e+"); return f"P = {ss}"
 
-# ==================== FIGURE 2 — cell-type expression prediction ====================
+# ==================== FIGURE 2 - cell-type expression prediction ====================
 def overlap_tests():
     """Recompute Fisher P from the counts in the original overlap cache."""
     from scipy.stats import fisher_exact
@@ -120,7 +121,7 @@ def fig2():
         _r,_rlo,_rhi,_rp=r_ci_p(o,p)   # r + bootstrap 95% CI + P, 从实际散点算保证标签=点
         _cp=e.get("compartment","")
         axb.set_title(f"{e['gene']}\n{_cp} ({e['ct']})",fontsize=7.2,fontweight="bold")
-        axb.text(0.05,0.985,f"r = {_r:.3f} ({_rlo:.3f}\u2013{_rhi:.3f})\n{_pfmt(_rp)}",transform=axb.transAxes,fontsize=5.6,va="top",ha="left",
+        axb.text(0.05,0.985,f"r = {_r:.3f} ({_rlo:.3f}-{_rhi:.3f})\n{_pfmt(_rp)}",transform=axb.transAxes,fontsize=5.6,va="top",ha="left",
                  bbox=dict(boxstyle="round,pad=0.28",fc="#ffffff",ec=PAL["tcga"],lw=0.7))
         axb.set_xlabel("Deconvolved expr (observed)",fontsize=7)
         if k==0: axb.set_ylabel("Predicted expr",fontsize=7)
@@ -220,7 +221,7 @@ def fig2():
         _cp=e.get("compartment","")
         axg.set_title(f"{e['gene']}"+(f"\n{_cp} ({e['ct']})" if _cp else ""),fontsize=7.2,fontweight="bold")
         _gr,_glo,_ghi,_gp=r_ci_p(p,o)
-        axg.text(0.05,0.985,f"r = {_gr:.3f} ({_glo:.3f}\u2013{_ghi:.3f})\n{_pfmt(_gp)}",transform=axg.transAxes,fontsize=5.6,va="top",ha="left",
+        axg.text(0.05,0.985,f"r = {_gr:.3f} ({_glo:.3f}-{_ghi:.3f})\n{_pfmt(_gp)}",transform=axg.transAxes,fontsize=5.6,va="top",ha="left",
                  bbox=dict(boxstyle="round,pad=0.28",fc="#ffffff",ec=PAL["cptac"],lw=0.7))
         axg.set_xlabel("Predicted expr",fontsize=7)
         if k==0: axg.set_ylabel("Measured protein",fontsize=7); panel_tag(axg,"f")
@@ -232,7 +233,7 @@ def fig2():
                  fontsize=10.5,y=0.99)
     save(fig,"Fig2_expression")
 
-# ==================== FIGURE 3 — abundance + transfer QC + IHC ====================
+# ==================== FIGURE 3 - abundance + transfer QC + IHC ====================
 def fig3():
     ab=L("abundance_internal"); tr=L("transfer_cptac"); ihc=L("ihc")
     fig=plt.figure(figsize=(9.2,6.6))
@@ -390,7 +391,7 @@ def s3():
     ax.set_title("Multivariable Cox: immune abundance is stage-independent\nbut attenuates after HPV adjustment (HPV-driven)",fontsize=9,pad=12)
     fig.tight_layout(); save(fig,"S3_multivariable_cox")
 
-# ==================== S4 — cross-cohort well-predicted gene overlap (Venn) ==========
+# ==================== S4 - cross-cohort well-predicted gene overlap (Venn) ==========
 def _pfmt(p):
     """Two-sided Fisher p as 'P < 10^-300' / 'P = 4×10^-265'."""
     if p<=0 or p<1e-300: return "$P < 10^{-300}$"
@@ -423,7 +424,7 @@ def s4():
                  fontsize=9,y=1.02)
     fig.tight_layout(); save(fig,"S4_gene_overlap")
 
-# ==================== FIGURE 5 — GO enrichment of cross-cohort robustly-predicted genes ====
+# ==================== FIGURE 5 - GO enrichment of cross-cohort robustly-predicted genes ====
 def fig5():
     import re, seaborn as sns
     M=pd.read_csv(f"{CACHE}/fig5_go_matrix.csv",index_col=0)

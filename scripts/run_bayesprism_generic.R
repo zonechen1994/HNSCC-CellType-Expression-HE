@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# 通用 BayesPrism 反卷积——换癌种只改 JSON 配置，R 侧不用动。
+# 通用 BayesPrism 反卷积--换癌种只改 JSON 配置，R 侧不用动。
 # 用法: Rscript run_bayesprism_generic.R <config.json> <n_samples|all> <n_cores>
 #
 # config.json 字段(见 notebook 配置区自动生成):

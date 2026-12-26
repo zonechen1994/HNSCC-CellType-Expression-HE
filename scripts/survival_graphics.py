@@ -9,6 +9,7 @@ from matplotlib.patches import Rectangle
 WIDTH, HEIGHT = (72 * mm / 25.4 for mm in (210, 297))
 STYLE = {
     "pdf.fonttype": 42,
+    "axes.unicode_minus": False,
     "font.family": "serif",
     "font.serif": ["Times New Roman", "Liberation Serif", "DejaVu Serif"],
     "font.size": 9,
@@ -115,7 +116,7 @@ def forest(fig, x, y, w, h, rows, ticks, limits, *, linear=False):
     if not linear:
         ax.set_xscale("log")
     ax.set_xlim(limits)
-    ax.set_xticks(ticks, labels=[f"{t:g}".replace("-", "−") for t in ticks])
+    ax.set_xticks(ticks, labels=[f"{t:g}" for t in ticks])
     ax.minorticks_off()
     ax.axvline(0 if linear else 1, lw=0.9, linestyle=(0, (3, 2)), color="#636f7a")
     return ax

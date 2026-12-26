@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""分子层面可解释性 — 泡两个方向, 看哪个强。
+"""分子层面可解释性 - 泡两个方向, 看哪个强。
 方向1: 预测的细胞型特异表达是否恢复各细胞的经典分子程序(细胞型×程序 应块对角)。
-方向2: 预后细胞(Fibro差/T·B好)的分子基础 — 预测丰度 ~ 分子程序 ~ 生存。
+方向2: 预后细胞(Fibro差/T·B好)的分子基础 - 预测丰度 ~ 分子程序 ~ 生存。
 """
 import os, re, json, numpy as np, pandas as pd, torch, sys
 os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))

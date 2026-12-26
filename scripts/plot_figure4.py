@@ -69,7 +69,7 @@ def plot_hpv(fig, source):
         xlim=(-0.01, 1.01),
         ylim=(-0.01, 1.02),
     )
-    a.set_xlabel("1 − specificity", labelpad=2)
+    a.set_xlabel("1 - specificity", labelpad=2)
     a.set_ylabel("Sensitivity", labelpad=3)
 
     b = axes(fig, 243, 76, 149, 116)
@@ -202,7 +202,7 @@ def plot_primary(fig, cox, ci):
             center=True,
         )
         delta = f"{r['Change in C-index']:.4f} ({r['Change 95% CI low']:.4f} to {r['Change 95% CI high']:.4f})"
-        label(fig, 508, y, delta.replace("-", "−"), 8.9, center=True)
+        label(fig, 508, y, delta, 8.9, center=True)
 
 
 def draw(source, cox, ci, output, png=False):

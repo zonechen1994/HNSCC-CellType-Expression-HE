@@ -43,7 +43,7 @@ def cox(ab,svf,ct):
     s=CoxPHFitter().fit(pd.DataFrame({"T":sv.loc[com,"time_days"].values,"E":sv.loc[com,"event"].values,"z":zz}),"T","E").summary.loc["z"]
     return np.exp(s["coef"]),np.exp(s["coef lower 95%"]),np.exp(s["coef upper 95%"]),s["p"],len(com)
 
-P("="*70); P("v2b 外部验证(口咽HPV混合参考+放宽过滤) —— 一篇一个参考"); P("="*70)
+P("="*70); P("v2b 外部验证(口咽HPV混合参考+放宽过滤) -- 一篇一个参考"); P("="*70)
 
 # ---- HANCOCK 预后 ----
 abH=pred_ab("run/HANCOCK",z=3)

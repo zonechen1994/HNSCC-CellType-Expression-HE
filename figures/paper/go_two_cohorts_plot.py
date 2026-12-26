@@ -14,7 +14,7 @@ from scipy.cluster.hierarchy import linkage, dendrogram
 from scipy.spatial.distance import pdist
 os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
 C, OUT = "figures/paper/cache/go_two_cohorts", "figures/paper"
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"], "axes.linewidth": 0.6})
+plt.rcParams.update({"axes.unicode_minus": False, "pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"], "axes.linewidth": 0.6})
 
 def load(coh):
     M = pd.read_csv(f"{C}/go_{coh}_oddsratio.csv", index_col=0)

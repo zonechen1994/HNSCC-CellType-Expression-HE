@@ -13,7 +13,7 @@ python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx
 
 The plotter writes `results/figure2/Figure_2.pdf` and `Figure_2.png`. It draws the seven panels from the Figure 2 sheets. Panel a uses the supplied internal bootstrap estimates. Panels f and g use the supplied paired marker values, with 2,000 patient draws for each correlation and an ordinary least-squares fit with a 95% confidence band. These selected examples are descriptive. The layout may differ slightly from the typeset PDF.
 
-## Recompute panels b–e
+## Recompute panels b-e
 
 Use the [model and feature archive](../DATA.md) and PyTorch 2.6.0. Computation runs on CPU. The protein step can use the locally cached UMich TMT table in cptac 1.5.14 or a local copy supplied via `--proteomics`. Patient-level data stay local. The supplementary spreadsheets are used only for checking and plotting.
 
@@ -78,7 +78,7 @@ python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx
     --results results/figure2
 ```
 
-Panel b reports the median across gene-wise Pearson correlations between predicted expression and deconvolved RNA in 110 patients. For malignant cells the TCGA-selected median is 0.327 (95% CI 0.255–0.414). The corresponding whole-panel median is 0.145 across 19,352 genes.
+Panel b reports the median across gene-wise Pearson correlations between predicted expression and deconvolved RNA in 110 patients. For malignant cells the TCGA-selected median is 0.327 (95% CI 0.255-0.414). The corresponding whole-panel median is 0.145 across 19,352 genes.
 
 For panel e, the program pools the held-out TCGA predictions across folds, calculates the per-gene PCC within each cohort, and applies the threshold PCC > 0.4 independently in each. The overlap uses two-sided Fisher exact tests on the common measured gene universe. The standalone command reuses `RNA_per_gene.csv`. This analysis does not determine the TCGA panel.
 
@@ -92,7 +92,7 @@ python figures/paper/fig_ci_compute.py --stage evaluate --reference "$REF" \
 python figures/paper/protein_ext_compute.py --stage evaluate --reference "$REF" --descriptive
 ```
 
-The optional `--descriptive` switch adds `RNA_conditional.csv` or `Protein_conditional.csv`. The RNA comparison selects by the observed CPTAC PCC and holds the top 1,000 fixed for 2,000 draws. The malignant-profile median is 0.417. The protein comparison uses the original CPTAC prediction–RNA and RNA–protein correlations. Requiring both to exceed 0.4 gives 257 genes and a median of 0.393. Neither selected result is an independent performance estimate.
+The optional `--descriptive` switch adds `RNA_conditional.csv` or `Protein_conditional.csv`. The RNA comparison selects by the observed CPTAC PCC and holds the top 1,000 fixed for 2,000 draws. The malignant-profile median is 0.417. The protein comparison uses the original CPTAC prediction-RNA and RNA-protein correlations. Requiring both to exceed 0.4 gives 257 genes and a median of 0.393. Neither selected result is an independent performance estimate.
 
 All primary intervals are pointwise 95% percentile intervals with fixed models and panels. Each of 1,000 draws resamples patients with replacement using seed 42. The same draws are used in all paired contrasts. Undefined correlations are omitted within each draw. The matched reference comparison omits a gene from all three medians if it is constant in any reference in a draw.
 

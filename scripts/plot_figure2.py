@@ -1,4 +1,4 @@
-"""Redraw revised Figure 2 from Additional file 4, optionally using recomputed panels b–e."""
+"""Redraw revised Figure 2 from Additional file 4, optionally using recomputed panels b-e."""
 
 import argparse
 from pathlib import Path
@@ -111,7 +111,7 @@ def marker(ax, frame, j, protein):
     ax.text(
         0.03,
         0.96,
-        f"r = {r:.3f} ({low:.3f}–{high:.3f})\n" + p_label(p),
+        f"r = {r:.3f} ({low:.3f}-{high:.3f})\n" + p_label(p),
         transform=ax.transAxes,
         va="top",
         fontsize=6.4,
@@ -226,7 +226,7 @@ def draw(tables, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file4", type=Path, required=True)
-    parser.add_argument("--results", type=Path, help="Use recomputed statistics for panels b–e")
+    parser.add_argument("--results", type=Path, help="Use recomputed statistics for panels b-e")
     parser.add_argument("--out", type=Path, default=Path("results/figure2"))
     args = parser.parse_args()
     with plt.rc_context(
@@ -237,6 +237,7 @@ if __name__ == "__main__":
             "axes.spines.right": False,
             "axes.linewidth": 0.7,
             "pdf.fonttype": 42,
+            "axes.unicode_minus": False,
         }
     ):
         draw(inputs(args.file4, args.results), args.out)

@@ -11,7 +11,7 @@ os.chdir(os.environ.get("HNSC_ROOT", "/data1/zqchen/npo_61"))
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif",
+plt.rcParams.update({"axes.unicode_minus": False, "pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif",
                      "font.sans-serif": ["DejaVu Sans", "Arial"], "font.size": 8})
 
 T = json.load(open("figures/paper/cache/gsea_celltype_gobp.json"))

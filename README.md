@@ -19,7 +19,7 @@ export SUPP="/path/to/supplementary/workbooks"
 python scripts/plot_figure2.py --file4 "$SUPP/Additional_file_4_Source_Data.xlsx"
 ```
 
-The revised outputs go to `results/`. The [Figure 2 guide](docs/figure2.md) also shows how to substitute freshly computed results for panels b–e. The survival plots in `figures/paper/` show earlier analyses. Use the commands below for the current survival figures.
+The revised outputs go to `results/`. The [Figure 2 guide](docs/figure2.md) also shows how to substitute freshly computed results for panels b-e. The survival plots in `figures/paper/` show earlier analyses. Use the commands below for the current survival figures.
 
 ## Overall survival analysis
 
